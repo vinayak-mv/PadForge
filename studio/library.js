@@ -386,6 +386,8 @@ for(const field of ['micMapLeft','micMapRight'])$(field).onchange=updateMicMappi
 window.micStage=stage=>{
   micStage=stage
   $('tryOneStream').hidden=stage!==4
+  $('paddleStatus').classList.toggle('training',stage===2)
+  if(stage===2)$('paddleStatus').scrollIntoView({block:'center'})
   updateMicMapping()
 }
 window.scanError=message=>{$('hostText').textContent=message}

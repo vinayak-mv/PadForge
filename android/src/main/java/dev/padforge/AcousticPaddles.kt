@@ -271,17 +271,13 @@ internal class AcousticPaddles(
             val edges = DoubleArray(count)
             val previousSamples = DoubleArray(count)
             val meterValues = IntArray(count)
-            val left = mutableListOf<Impact>()
-            val right = mutableListOf<Impact>()
-            val grip = mutableListOf<Impact>()
+            var trainer: TapTrainer? = null
             var detector = ImpactDetector()
             var calibration: Mapping? = null
             var calibrationGains: ChannelGains? = null
             var lastTap = SystemClock.elapsedRealtime()
             var lastMeter = 0L
             var lastRouteCheck = lastTap
-            var gripUntil = 0L
-            var tapUntil = 0L
 
             while (generation == current) {
                 energy.fill(0.0)
@@ -338,15 +334,10 @@ internal class AcousticPaddles(
                     }
                     calibration = pair
                     calibrationGains = gains
-                    left.clear()
-                    right.clear()
-                    grip.clear()
                     detector = ImpactDetector()
-                    lastTap = now
-                    gripUntil = now + 3800
-                    tapUntil = 0
+                    trainer = TapTrainer(now)
                     stage(2)
-                    status("For four seconds, shift your grip as you play. Avoid paddle taps so the detector can learn grip noise.")
+                    status(trainer.message)
                 }
 
                 val mapping = saved?.mapping ?: calibration ?: continue
@@ -358,46 +349,21 @@ internal class AcousticPaddles(
                 val impact = if (saved?.legacy == null) detector.accept(a, b, edgeL, edgeR, muted) else null
 
                 if (mode == Mode.SETUP) {
-                    if (gripUntil != 0L) {
-                        if (now < gripUntil) {
-                            if (impact != null && now - lastTap >= 100 && grip.size < TapModel.MAX_GRIPS) {
-                                grip.add(impact)
-                                lastTap = now
-                            }
-                            continue
+                    val session = trainer ?: continue
+                    val previousMessage = session.message
+                    session.advance(now, impact)
+                    if (generation != current) return
+                    if (session.finished) {
+                        session.result?.let { model ->
+                            checkRoutes(active)
+                            saveCalibration(routes, mapping, gains, model)
                         }
-                        gripUntil = 0
-                        tapUntil = now + 30_000
-                        lastTap = now
-                        status("Tap the left side of the frame five times.")
-                        continue
-                    }
-                    if (now >= tapUntil) {
+                        trainer = null
                         calibration = null
                         calibrationGains = null
                         stage(1)
-                        status("Calibration timed out. Check the selected meters and try again.")
-                        continue
                     }
-                    if (impact == null || now - lastTap < 380) continue
-                    lastTap = now
-                    if (left.size < TapModel.TAPS) {
-                        left.add(impact)
-                        status(if (left.size == TapModel.TAPS) "Now tap the right frame five times." else "Left frame · ${left.size} / 5")
-                    } else {
-                        right.add(impact)
-                        status("Right frame · ${right.size} / 5")
-                        if (right.size == TapModel.TAPS) {
-                            calibration = null
-                            calibrationGains = null
-                            val model = TapModel.train(left, right, grip)
-                            if (generation != current) return
-                            if (model != null) saveCalibration(routes, mapping, gains, model)
-                            stage(1)
-                            status(if (model != null) "Detector trained and saved. Use Test taps to check both sides."
-                                else "Couldn’t reliably tell the sides apart. Check the meters and retry with evenly spaced taps.")
-                        }
-                    }
+                    if (session.message != previousMessage) status(session.message)
                     continue
                 }
 

@@ -209,6 +209,8 @@ body:not(.mobile) .preference-group h2{display:none}
 #meters>div{padding:8px 0;border-bottom:1px solid var(--line)}
 .mic-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0}
 #paddleStatus{min-height:3.2em}
+#paddleStatus.training{background:var(--tint);color:var(--text);border-radius:var(--radius-control);padding:12px;white-space:pre-line;font-variant-numeric:tabular-nums}
+#paddleStatus.training::first-line{font-weight:700}
 #bindingConflict .primary,#openMicSettings{margin-top:12px}
 #options .tabs{margin:8px 0}
 [hidden]{display:none!important}
