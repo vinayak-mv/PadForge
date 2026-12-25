@@ -68,7 +68,8 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             0,
             class,
             w!("PadForge"),
-            WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+            // The WebView draws the caption. Keep the native resize frame and system menu.
+            (WS_OVERLAPPEDWINDOW & !WS_CAPTION) | WS_CLIPCHILDREN,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
             1320,
@@ -134,6 +135,23 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             let Ok(command) = serde_json::from_str::<Value>(body) else {
                 return;
             };
+            if let Some(action) = command["window"].as_str() {
+                let system_command = match action {
+                    "minimize" => SC_MINIMIZE,
+                    "toggleMaximized" => {
+                        if unsafe { IsZoomed(hwnd) } != 0 {
+                            SC_RESTORE
+                        } else {
+                            SC_MAXIMIZE
+                        }
+                    }
+                    "close" => SC_CLOSE,
+                    _ => return,
+                };
+                // Let the native message loop handle the command after the IPC callback.
+                unsafe { PostMessageW(hwnd, WM_SYSCOMMAND, system_command as usize, 0) };
+                return;
+            }
             if command["type"] == "ready" {
                 page_ready.store(true, Ordering::Relaxed);
                 return;
@@ -192,6 +210,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
                 "enabled": state.enabled,
                 "error": state.error,
                 "delivery": state.delivery,
+                "maximized": unsafe { IsZoomed(hwnd) } != 0,
             })
             .to_string();
             drop(state);

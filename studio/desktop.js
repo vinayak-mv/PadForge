@@ -3,8 +3,12 @@ if (!mobile && window.ipc) {
   let state
   let outputRequested
   $('inputTester').hidden = false
-  $('receiverBadge').hidden = false
-  $('receiverBadge').onclick = () => setView('connection')
+  const windowButtons = Array.from(document.querySelectorAll('#windowControls button'))
+  const maximize = windowButtons.find(button => button.dataset.window === 'toggleMaximized')
+  for (const button of windowButtons) {
+    button.disabled = false
+    button.onclick = () => window.ipc.postMessage(JSON.stringify({window: button.dataset.window}))
+  }
   $('share').hidden = false
   $('delivery').hidden = false
   $('pairDesktop').hidden = false
@@ -64,8 +68,17 @@ if (!mobile && window.ipc) {
     if (data.peer) rememberDevice(data.peer)
     if (outputRequested === state.enabled) outputRequested = undefined
     $('hostState').textContent = data.error ? 'Offline' : data.peer ? 'Connected' : data.secret ? 'Ready' : 'Starting'
-    $('receiverBadge').textContent = data.peer ? 'Phone connected' : data.error ? 'Receiver offline' : data.secret ? 'Receiver ready' : 'Starting receiver'
+    const receiverLabel = data.peer ? 'Phone connected' : data.error ? 'Receiver offline' : data.secret ? 'Receiver ready' : 'Starting receiver'
+    $('receiverLabel').textContent = receiverLabel
+    $('receiverBadge').title = receiverLabel + ' · Open Connection'
+    $('receiverBadge').setAttribute('aria-label', $('receiverBadge').title)
     $('receiverBadge').classList.toggle('connected', !!data.peer)
+    const windowAction = data.maximized ? 'Restore window' : 'Maximize'
+    if (maximize.title !== windowAction) {
+      maximize.title = windowAction
+      maximize.setAttribute('aria-label', windowAction)
+      maximize.querySelector('path').setAttribute('d', icons[data.maximized ? 'WindowRestore' : 'WindowMax'])
+    }
     $('hostName').textContent = data.peer || 'Windows receiver'
     $('hostText').textContent = data.error || (data.address ? data.address + ' · UDP 47982' : 'Choose the PC address when pairing')
     $('pairHost').disabled = !data.secret || !!data.error

@@ -12,6 +12,9 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     assert.deepEqual(errors,[])
     assert.equal(await page.locator('#bar').isVisible(),true)
     assert.equal(await page.locator('#tabs button[data-view="simulation"]').count(),1)
+    const desktopNav=await page.locator('#tabs').boundingBox()
+    const desktopWorkspace=await page.locator('#workspace').boundingBox()
+    assert.ok(desktopNav.x+desktopNav.width<=desktopWorkspace.x)
     assert.equal(await page.locator('section').count(),8)
     const canvas=await page.locator('#pad').boundingBox()
     assert.ok(Math.abs(canvas.width/canvas.height-2.15)<0.03)
@@ -134,6 +137,25 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     assert.equal(await page.evaluate(()=>window.requested),'portrait')
     await page.screenshot({path:'target/oled.png'})
     assert.deepEqual(errors,[])
+    const desktop=await browser.newPage({viewport:{width:820,height:650}})
+    await desktop.addInitScript(()=>{
+      window.commands=[]
+      window.ipc={postMessage(command){window.commands.push(JSON.parse(command))}}
+    })
+    await desktop.goto(url)
+    await desktop.evaluate(()=>window.desktopStatus({
+      address:'192.0.2.10',secret:'1'.repeat(32),xbox:true,input:Array(23).fill(0),
+      enabled:true,error:'',delivery:'',maximized:true
+    }))
+    await desktop.getByRole('button',{name:'Restore window'}).click()
+    await desktop.getByRole('button',{name:'Minimize',exact:true}).click()
+    await desktop.getByRole('button',{name:'Close PadForge'}).click()
+    assert.deepEqual(await desktop.evaluate(()=>window.commands.filter(command=>command.window)),[
+      {window:'toggleMaximized'}, {window:'minimize'}, {window:'close'}
+    ])
+    await desktop.getByRole('button',{name:'Connection',exact:true}).click()
+    assert.equal(await desktop.locator('#pageTitle').textContent(),'Connection')
+    await desktop.close()
     console.log('Studio smoke test passed')
   }finally{await browser.close()}
 })()

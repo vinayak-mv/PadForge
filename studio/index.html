@@ -8,15 +8,25 @@
 <link rel="stylesheet" href="style.css">
 <body>
 <header id="bar">
- <div class="brand"><i data-icon="Logo"></i><div><strong>PadForge<span class="desktop"> Desktop</span></strong><small id="tagline">PC Remote Controller</small></div></div>
- <button id="receiverBadge" class="desktop chip" hidden>Starting receiver</button>
- <button id="appearance" aria-label="Appearance" data-icon="Tune"></button>
- <button id="sendFile" class="primary desktop" data-icon="Export">Export keymap</button>
+ <div class="brand"><i data-icon="Logo"></i><strong>PadForge</strong></div>
+ <div id="windowControls" aria-label="Window controls">
+  <button data-window="minimize" data-icon="WindowMin" aria-label="Minimize" title="Minimize" disabled></button>
+  <button data-window="toggleMaximized" data-icon="WindowMax" aria-label="Maximize" title="Maximize" disabled></button>
+  <button data-window="close" data-icon="WindowClose" aria-label="Close PadForge" title="Close" disabled></button>
+ </div>
 </header>
 <nav id="tabs" aria-label="Workspace">
- <button data-view="connection" data-icon="Wifi">Connection</button><button data-view="keymaps" data-icon="Gamepad">Keymaps</button>
- <button data-view="simulation" data-icon="Monitor">Simulation</button><button data-view="settings" data-icon="Tune">Settings</button>
+ <button data-view="connection" data-icon="Wifi" aria-label="Connection" title="Connection"><span>Connection</span></button>
+ <button data-view="keymaps" data-icon="Gamepad" aria-label="Keymaps" title="Keymaps"><span>Keymaps</span></button>
+ <button data-view="simulation" data-icon="Monitor" aria-label="Simulation" title="Simulation"><span>Simulation</span></button>
+ <button data-view="settings" data-icon="Tune" aria-label="Settings" title="Settings"><span>Settings</span></button>
+ <button id="receiverBadge" class="desktop chip" data-icon="Monitor" title="Open Connection"><span id="receiverLabel">Browser preview</span></button>
 </nav>
+<div id="mainArea">
+ <div id="pageHeader" class="desktop">
+  <h1 id="pageTitle">Keymap studio</h1>
+  <button id="sendFile" data-icon="Export">Export keymap</button>
+ </div>
 <div id="workspace">
  <div id="library">
   <article id="connectionPanel">
@@ -63,7 +73,7 @@
    <button id="settings" aria-label="Keymap settings" data-icon="Tune"></button>
    <button id="connect" class="primary">Play</button>
   </div>
-  <main id="pad" aria-label="Controller"></main>
+  <div class="canvas-frame"><main id="pad" aria-label="Controller"></main></div>
   <footer><small id="mode">Simulation</small><output id="monitor">Neutral</output><button id="center">Center gyro</button></footer>
  </div>
  <aside id="editor">
@@ -94,7 +104,7 @@
  </div>
  </aside>
  <article id="preferences">
-  <h1>Settings</h1>
+  <h1 id="settingsTitle">Settings</h1>
   <div class="tabs" aria-label="Settings"><button data-preference="theme">Themes</button><button data-preference="devices">Saved devices</button><button id="micTab" data-preference="mic">Microphones</button></div>
   <div data-preference-panel="theme"><div id="swatches"></div></div>
   <div data-preference-panel="devices" hidden><p id="deviceHint"></p><div id="devices"></div></div>
@@ -112,6 +122,7 @@
    <p id="paddleStatus" role="status">Start meters, then measure one microphone at a time.</p>
   </div>
  </article>
+</div>
 </div>
 <dialog id="bindingConflict">
  <form method="dialog"><strong>Binding already in use</strong><button value="cancel">Cancel</button></form>

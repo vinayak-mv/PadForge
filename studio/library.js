@@ -9,7 +9,8 @@ document.body.classList.toggle('mobile',mobile)
 if(mobile){
   // Match the tab order to the visual order on handheld screens.
   $('tabs').querySelector('[data-view="simulation"]').remove()
-  $('workspace').after($('tabs'))
+  $('receiverBadge').remove()
+  $('mainArea').after($('tabs'))
   $('keymapActions').prepend($('loadFile'))
   $('importLabel').textContent='Import'
 }
@@ -70,7 +71,11 @@ for(const b of document.querySelectorAll('#tabs button[data-view]'))b.onclick=()
 for(const b of document.querySelectorAll('[data-preference]'))b.onclick=()=>setPreference(b.dataset.preference)
 for(const b of document.querySelectorAll('[data-option]'))b.onclick=()=>tabs('option',b.dataset.option)
 for(const b of document.querySelectorAll('[data-inspector]'))b.onclick=()=>tabs('inspector',b.dataset.inspector)
-$('appearance').onclick=()=>{setView('settings');setPreference('theme')}
+if(!mobile){
+  $('receiverBadge').onclick=()=>setView('connection')
+  $('hostTitle').textContent='Receiver'
+  $('settingsTitle').textContent='Preferences'
+}
 tabs('preference',preference)
 tabs('inspector','binding')
 tabs('option','layout')
@@ -101,7 +106,7 @@ function showDevices(){
 }
 showDevices()
 $('micTab').hidden=!phone?.micAction
-for(const icon of Object.keys(icons).filter(k=>!['Logo','Tune','Import','Export','Back','Wifi','Monitor','Clear','Scan'].includes(k))){
+for(const icon of Object.keys(icons).filter(k=>!k.startsWith('Window')&&!['Logo','Tune','Import','Export','Back','Wifi','Monitor','Clear','Scan'].includes(k))){
   const b=button('',()=>{$('icon').value=icon;$('icon').onchange()})
   b.title=icon
   b.setAttribute('aria-label',icon)
@@ -195,6 +200,8 @@ function syncPaddles(){
 function shell(){
   document.body.dataset.view=view
   tabs('view',view)
+  $('pageTitle').textContent={keymaps:'Keymap studio',connection:'Connection',simulation:'Simulation',settings:'Settings'}[view]
+  $('sendFile').hidden=view!=='keymaps'
   document.body.classList.toggle('home',home)
   document.body.classList.toggle('editing',editing)
   document.body.classList.toggle('playing',live)
@@ -266,7 +273,7 @@ if(mobile){
     listening=false
     syncPaddles()
   })
-}else $('tagline').textContent='Keymap studio · UDP 47982'
+}
 const microphoneActions={startMeters:'meters',stopMic:'stop',firstMic:'first',secondMic:'second',calibratePaddles:'grip',testPaddles:'test'}
 for(const [id,action] of Object.entries(microphoneActions))$(id).onclick=()=>phone?.micAction?.(action)
 $('openMicSettings').hidden=!phone?.micAction
