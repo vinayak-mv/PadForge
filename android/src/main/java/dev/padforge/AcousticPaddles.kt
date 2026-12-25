@@ -42,6 +42,7 @@ internal class AcousticPaddles(
     @Volatile private var selectedDeviceId = 0
     @Volatile private var secondDeviceId = 0
     @Volatile private var rawInput = true
+    @Volatile private var indexedChannels = 0
 
     fun mute(duration: Long) { muteUntil = SystemClock.elapsedRealtime() + duration }
     fun stop() {
@@ -52,11 +53,12 @@ internal class AcousticPaddles(
     }
     fun close() { stop(); worker.shutdown() }
     fun listen() = start(Mode.PLAY)
-    fun configureInput(id: Int, secondId: Int, raw: Boolean) {
+    fun configureInput(id: Int, secondId: Int, raw: Boolean, channelCount: Int) {
         stop()
         selectedDeviceId = id
         secondDeviceId = secondId
         rawInput = raw
+        indexedChannels = if (channelCount == 2 || channelCount == 4) channelCount else 0
     }
     fun mapChannels(left: Int, right: Int) { selectedMapping = Mapping(left, right) }
     fun preferredDeviceId(position: Int = 0): Int =
@@ -103,14 +105,15 @@ internal class AcousticPaddles(
         val deviceId = selectedDeviceId
         val secondId = secondDeviceId
         val raw = rawInput
+        val channelCount = indexedChannels
         requestGrip = false
         stage(0)
         worker.execute {
             if (current != generation) return@execute
-            runCatching { capture(current, mode, deviceId, secondId, raw) }.onFailure { failure ->
+            runCatching { capture(current, mode, deviceId, secondId, raw, channelCount) }.onFailure { failure ->
                 if (current == generation) {
                     channels(emptyList(), "")
-                    stage(0)
+                    stage(if (mode == Mode.SETUP && secondId != 0) 4 else 0)
                     status((failure as? InputUnavailable)?.message ?: "Could not record from the selected input. Try another input or use the on-screen paddles.")
                 }
             }
@@ -118,7 +121,7 @@ internal class AcousticPaddles(
     }
 
     @SuppressLint("MissingPermission")
-    private fun capture(current: Int, mode: Mode, deviceId: Int, secondId: Int, raw: Boolean) {
+    private fun capture(current: Int, mode: Mode, deviceId: Int, secondId: Int, raw: Boolean, channelCount: Int) {
         val saved = if (mode == Mode.SETUP) null else profile()
         if (mode != Mode.SETUP && saved == null) {
             status("Map two microphone channels and calibrate the paddles first.")
@@ -141,16 +144,21 @@ internal class AcousticPaddles(
         val captures = mutableListOf<PaddleInputs.Capture>()
         try {
             for ((position, device) in requested.withIndex()) {
-                val format = saved?.routes?.get(position)?.format ?: if (dual) inputs.monoFormat(raw) else null
+                val format = saved?.routes?.get(position)?.format ?: when {
+                    dual -> inputs.monoFormat(raw)
+                    channelCount != 0 -> inputs.indexedFormat(raw, channelCount)
+                    else -> null
+                }
                 captures.add(runCatching { inputs.open(device, format, raw) }.getOrElse {
                     if (dual) throw InputUnavailable("Android could not open both microphone inputs together.")
+                    if (mode == Mode.SETUP && channelCount != 0) {
+                        throw InputUnavailable("Android could not open $channelCount indexed channels. Try another channel count, input, or recording mode.")
+                    }
                     throw it
                 })
             }
-            var channelStart = 0
-            val active = captures.mapIndexed { position, capture ->
+            for (capture in captures) {
                 val recorder = capture.recorder
-                val expected = requested[position]
                 val samples = ShortArray(384 * capture.format.count)
                 // Warm up the recorder so Android can report its actual route.
                 for (attempt in 0 until 20) {
@@ -158,10 +166,20 @@ internal class AcousticPaddles(
                     if (recorder.routedDevice != null || generation != current) break
                 }
                 if (current != generation) return
-                val routed = recorder.routedDevice ?: throw InputUnavailable("Android did not report an active recording route.")
+            }
+            val routedDevices = captures.map { it.recorder.routedDevice }
+            if (dual && requested.indices.any { requested[it]?.id != routedDevices[it]?.id }) {
+                val routes = requested.zip(routedDevices).joinToString("; ") { (expected, routed) ->
+                    "${expected?.let(inputs::label)} → ${routed?.let(inputs::label) ?: "no route"}"
+                }
+                throw InputUnavailable("Android changed the input routes ($routes). Try one stream to check for separate channels.")
+            }
+            var channelStart = 0
+            val active = captures.mapIndexed { position, capture ->
+                val expected = requested[position]
+                val routed = routedDevices[position] ?: throw InputUnavailable("Android did not report an active recording route.")
                 if (expected != null && routed.id != expected.id) {
-                    throw InputUnavailable(if (dual) "Android routed the recordings to a different input. These microphones cannot be used together in this mode."
-                        else "Android opened ${inputs.label(routed)} instead. Choose that input or try another device.")
+                    throw InputUnavailable("Android opened ${inputs.label(routed)} instead. Choose that input or try another device.")
                 }
                 ActiveInput(capture, routed, channelStart).also { channelStart += capture.format.count }
             }
@@ -185,7 +203,7 @@ internal class AcousticPaddles(
             if (mode == Mode.SETUP) {
                 stage(if (count >= 2) 1 else 0)
                 status(if (count >= 2) "Gently blow near each mic and watch which meter responds. Assign a different channel to each side."
-                    else "Android exposes one channel here. Try another input or recording mode, or use the on-screen paddles.")
+                    else "Android returned one channel. Try indexed channels, a different input, or another recording mode.")
             } else if (mode == Mode.TEST) {
                 status("Test mode. Adjust your grip and tap each side. The PC receives no paddle input.")
             }

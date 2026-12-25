@@ -128,6 +128,9 @@
    <div id="micControls">
     <label>Input device<select id="micInput"><option value="0">System default</option></select></label>
     <label id="secondMicRow" hidden>Second input<select id="micSecondInput"><option value="0">None</option></select></label>
+    <label id="micChannelRow">Channels<select id="micChannelCount">
+     <option value="0">Automatic</option><option value="2">2 indexed channels</option><option value="4">4 indexed channels</option>
+    </select></label>
     <label>Recording mode<select id="micSource"><option value="raw">Unprocessed</option><option value="standard">Standard</option></select></label>
     <small id="micRouted"></small>
     <div id="meters"></div>
@@ -142,6 +145,7 @@
      <button id="calibratePaddles" disabled>Grip and taps</button><button id="testPaddles">Test taps</button>
     </div>
     <p id="paddleStatus" role="status">Choose an input and start the meters.</p>
+    <button id="tryOneStream" hidden>Try one stream</button>
    </div>
   </div>
  </article>

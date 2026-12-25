@@ -36,6 +36,7 @@ internal class PaddleInputs(private val audio: AudioManager) {
     }
 
     fun monoFormat(raw: Boolean) = Format(source(raw), 1)
+    fun indexedFormat(raw: Boolean, count: Int) = Format(source(raw), count, (1 shl count) - 1)
 
     fun isSilenced(recorder: AudioRecord): Boolean =
         Build.VERSION.SDK_INT >= 29 && recorder.activeRecordingConfiguration?.isClientSilenced == true

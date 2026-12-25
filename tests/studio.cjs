@@ -58,7 +58,7 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
         orient(v){window.requested=v}, keepAwake(){}, tilt(){return '0'}, tap(){},
         connect(){}, stop(){}, micAction(value){window.micCommand=value},
         listMicInputs(){window.micInputs([{id:9,name:'Built-in microphone · input 9'},{id:10,name:'Built-in microphone · input 10'}],0)},
-        configureMicInput(id,raw,second){window.micInputConfig=[id,raw,second]},
+        configureMicInput(id,raw,second,channels){window.micInputConfig=[id,raw,second,channels]},
         mapMicChannels(left,right){window.micMapping=[left,right]},
         finishTransfer(id, accepted){window.transfer={id,accepted}}, send(packet){
           window.lastPacket=packet
@@ -144,10 +144,17 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     await page.selectOption('#micInput','9')
     assert.deepEqual(await page.locator('#micSecondInput option').evaluateAll(options=>options.map(option=>option.value)),['0','10'])
     await page.selectOption('#micSecondInput','10')
+    assert.equal(await page.locator('#micChannelCount').isVisible(),false)
     await page.selectOption('#micSource','standard')
     await page.click('#startMeters')
-    assert.deepEqual(await page.evaluate(()=>window.micInputConfig),[9,false,10])
+    assert.deepEqual(await page.evaluate(()=>window.micInputConfig),[9,false,10,0])
+    await page.evaluate(()=>window.micStage(4))
+    await page.click('#tryOneStream')
+    assert.deepEqual(await page.evaluate(()=>window.micInputConfig),[0,false,0,2])
+    assert.equal(await page.evaluate(()=>window.micCommand),'meters')
+    assert.equal(await page.locator('#micChannelCount').inputValue(),'2')
     await page.evaluate(()=>{window.micChannels(['Channel 1'],'USB input');window.micStage(0)})
+    assert.equal(await page.locator('#tryOneStream').isVisible(),false)
     assert.equal(await page.locator('#micMapping').isVisible(),false)
     assert.equal(await page.locator('#calibratePaddles').isDisabled(),true)
     await page.evaluate(()=>{

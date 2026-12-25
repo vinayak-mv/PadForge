@@ -277,11 +277,20 @@ if(mobile){
 const microphoneActions={stopMic:'stop',calibratePaddles:'grip',testPaddles:'test'}
 for(const [id,action] of Object.entries(microphoneActions))$(id).onclick=()=>phone?.micAction?.(action)
 $('startMeters').onclick=()=>{
-  phone?.configureMicInput?.(Number($('micInput').value),$('micSource').value==='raw',Number($('micSecondInput').value))
+  const second=Number($('micSecondInput').value)
+  phone?.configureMicInput?.(Number($('micInput').value),$('micSource').value==='raw',second,
+    second?0:Number($('micChannelCount').value))
   phone?.micAction?.('meters')
 }
-for(const id of ['micInput','micSecondInput','micSource'])$(id).onchange=()=>{
+$('tryOneStream').onclick=()=>{
+  $('micInput').value='0'
+  updateSecondMic('0')
+  $('micChannelCount').value='2'
+  $('startMeters').click()
+}
+for(const id of ['micInput','micSecondInput','micSource','micChannelCount'])$(id).onchange=()=>{
   if(id==='micInput')updateSecondMic()
+  $('micChannelRow').hidden=$('micSecondInput').value!=='0'
   phone?.micAction?.('stop')
   $('paddleStatus').textContent='Start meters to check the selected input.'
 }
@@ -302,6 +311,7 @@ function updateSecondMic(selected=$('micSecondInput').value){
   second.replaceChildren(new Option('None','0'),...choices.map(device=>new Option(device.name,String(device.id))))
   second.value=[...second.options].some(option=>option.value===selected)?selected:'0'
   $('secondMicRow').hidden=choices.length===0
+  $('micChannelRow').hidden=second.value!=='0'
 }
 window.micInputs=(devices,preferred,raw=true,preferredSecond=0)=>{
   const field=$('micInput')
@@ -340,7 +350,11 @@ function updateMicMapping(){
   if(micStage===1)phone?.mapMicChannels?.(left,right)
 }
 for(const field of ['micMapLeft','micMapRight'])$(field).onchange=updateMicMapping
-window.micStage=stage=>{micStage=stage;updateMicMapping()}
+window.micStage=stage=>{
+  micStage=stage
+  $('tryOneStream').hidden=stage!==4
+  updateMicMapping()
+}
 window.scanError=message=>{$('hostText').textContent=message}
 window.scanResult=value=>{
   const match=/^padforge:(\d{1,3}(?:\.\d{1,3}){3}):([a-f0-9]{32})$/i.exec(value)

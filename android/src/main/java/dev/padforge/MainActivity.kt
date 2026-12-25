@@ -136,8 +136,8 @@ class MainActivity : Activity(), SensorEventListener {
             }
             call("micInputs", "$devices,${paddles.preferredDeviceId()},${paddles.prefersRawInput()},${paddles.preferredDeviceId(1)}")
         }
-        @JavascriptInterface fun configureMicInput(id: Int, raw: Boolean, secondId: Int) = runOnUiThread {
-            paddles.configureInput(id, secondId, raw)
+        @JavascriptInterface fun configureMicInput(id: Int, raw: Boolean, secondId: Int, channelCount: Int) = runOnUiThread {
+            paddles.configureInput(id, secondId, raw, channelCount)
         }
         @JavascriptInterface fun mapMicChannels(left: Int, right: Int) {
             paddles.mapChannels(left, right)
