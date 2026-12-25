@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08090a">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'">
+<title>PadForge Studio</title>
+<link rel="stylesheet" href="style.css">
+<header>
+ <div class="brand"><svg viewBox="0 0 40 32"><path d="M1 30 13 2h26l-3 7H18L9 30zm12 0 7-17h14l-3 7h-7l-4 10z"/></svg>PadForge</div>
+ <select id="preset" aria-label="Controller layout"></select>
+ <div class="tabs"><button id="edit">Edit</button><button id="test" class="active">Test</button></div>
+ <button id="settings" aria-label="Layout settings">⚙</button>
+ <button id="connect" class="primary">Connect</button>
+</header>
+<div id="workspace">
+ <div class="surface">
+ <main id="pad" aria-label="Controller"></main>
+ <footer><small id="mode">SIMULATION</small><output id="monitor">Neutral</output><button id="center">Center gyro</button></footer>
+ </div>
+ <aside hidden id="editor">
+ <div class="row"><strong>Controls</strong><button id="add">+ Add</button></div>
+ <div id="fields">
+ <label>Type<select id="kind"></select></label>
+ <label>Label<input id="label" maxlength="20"></label>
+ <label>Icon<select id="icon"></select></label>
+ <label>Output<select id="bind"></select></label>
+ <label id="yField">Y axis<select id="secondary"></select></label>
+ <label>Width<input type="range" min="5" max="100" id="w"></label>
+ <label>Height<input type="range" min="8" max="100" id="h"></label>
+ <label>Accent<input type="color" id="color"></label>
+ <div class="row"><button id="copy">Duplicate</button><button id="remove">Delete</button></div>
+ </div>
+ </aside>
+</div>
+<dialog id="options">
+ <form method="dialog"><strong>Layout settings</strong><button>Done</button></form>
+ <label>Layout name<input id="name" maxlength="26"></label>
+ <label>Full lock, degrees<input id="range" type="number" min="10" max="180"></label>
+ <label>Invert steering<input id="invert" type="checkbox"></label>
+ <label>Blackout delay, seconds<input id="delay" type="number" min="0" max="120"></label>
+ <label>Touch feedback<input id="haptic" type="checkbox"></label>
+ <label>Background<input id="background" type="color"></label>
+ <div class="row"><button id="newLayout">New layout</button><button id="restore">Reset</button></div>
+ <div class="row"><button id="export">Export JSON</button><button id="import">Import JSON</button></div>
+ <input type="file" hidden id="file" accept="application/json">
+</dialog>
+<dialog id="pair">
+ <form method="dialog"><strong>Connect to PC</strong><button>Cancel</button></form>
+ <p id="help">Run padforge.exe on the same private Wi-Fi network. Enter the address and session key printed by the receiver.</p>
+ <div id="credentials">
+ <label>PC address<input id="host" placeholder="192.168.1.6" inputmode="decimal"></label>
+ <input id="secret" type="password" placeholder="32-character session key" maxlength="32" autocomplete="off">
+ <p>Live mode sends your mappings to Windows. Hold F12 on the PC to stop.</p>
+ <button id="live" class="primary">Start live mode</button>
+ </div>
+</dialog>
+<script src="engine.js"></script><script src="app.js"></script>
+</html>

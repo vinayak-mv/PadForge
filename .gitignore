@@ -1,0 +1,13 @@
+target/
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.dll
+*.jks
+*.apk
+.test-profile/
+*.bundle
+debug.log
+node_modules/
