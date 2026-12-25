@@ -20,6 +20,7 @@ android {
 }
 kotlin { jvmToolchain(17) }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation("androidx.core:core:1.15.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 }

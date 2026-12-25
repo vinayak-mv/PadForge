@@ -21,15 +21,36 @@ internal class AcousticPaddles(
     private data class Mapping(val left: Int, val right: Int) {
         fun valid(count: Int) = left in 0 until count && right in 0 until count && left != right
     }
-    private data class Sample(val level: Double, val balance: Double, val sharpness: Double)
     private class ChannelGains(val decibels: List<Int>) {
         val power = DoubleArray(decibels.size) { 10.0.pow(decibels[it] / 10.0) }
     }
 
     private data class Profile(
         val routes: List<PaddleInputs.Route>, val mapping: Mapping, val gains: ChannelGains,
-        val left: Double, val right: Double, val minimum: Double, val sharpness: Double
+        val model: TapModel?, val legacy: LegacyDetector?
     )
+
+    // Keep existing calibrations usable until the first successful training session.
+    private class LegacyDetector(val left: Double, val right: Double, val minimum: Double, val sharpness: Double) {
+        private var previous = 30.0
+        private var floor = 30.0
+
+        fun detect(a: Double, b: Double, edges: Double): Int? {
+            val total = a + b
+            val level = sqrt(total / 2)
+            val before = previous
+            previous = level
+            if (level < floor * 3) floor = floor * .97 + level * .03
+            if (level < max(minimum, floor * 4.5) || level < before * 1.8 ||
+                sqrt(edges / max(1.0, total)) < sharpness) return null
+            val balance = ln((a + 1) / (b + 1))
+            val dl = abs(balance - left)
+            val dr = abs(balance - right)
+            val separation = abs(left - right)
+            if (abs(dl - dr) < separation * .35 || min(dl, dr) > separation * .65) return null
+            return if (dl < dr) 0 else 1
+        }
+    }
     private data class ActiveInput(val capture: PaddleInputs.Capture, val device: AudioDeviceInfo, val channelStart: Int) {
         val recorder = capture.recorder
         val samples = ShortArray(384 * capture.format.count)
@@ -72,19 +93,22 @@ internal class AcousticPaddles(
         setupGains = ChannelGains(previous.mapIndexed { index, gain -> if (index == channel) decibels else gain })
     }
 
-    fun preferredDeviceId(position: Int = 0): Int =
-        profile()?.routes?.getOrNull(position)?.takeUnless { it.systemDefault }?.let(inputs::resolve)?.id ?: 0
+    data class InputPreferences(
+        val primary: Int, val secondary: Int, val source: PaddleInputs.Source, val channels: PaddleInputs.Channels
+    )
 
-    fun preferredSource() = PaddleInputs.Source.fromAudioSource(profile()?.routes?.firstOrNull()?.format?.source)
-
-    fun preferredChannelFormat(): PaddleInputs.Channels {
-        val format = profile()?.routes?.singleOrNull()?.format
-        return when (format?.indexMask) {
+    fun inputPreferences(): InputPreferences {
+        val routes = profile()?.routes.orEmpty()
+        fun deviceId(position: Int) =
+            routes.getOrNull(position)?.takeUnless { it.systemDefault }?.let(inputs::resolve)?.id ?: 0
+        val source = PaddleInputs.Source.fromAudioSource(routes.firstOrNull()?.format?.source)
+        val channels = when (routes.singleOrNull()?.format?.indexMask) {
             0 -> PaddleInputs.Channels.STEREO
             0b11 -> PaddleInputs.Channels.INDEXED_2
             0b1111 -> PaddleInputs.Channels.INDEXED_4
             else -> PaddleInputs.Channels.AUTO
         }
+        return InputPreferences(deviceId(0), deviceId(1), source, channels)
     }
 
     fun action(action: String) {
@@ -101,15 +125,19 @@ internal class AcousticPaddles(
         routes.add(primary)
         readRoute("tap-v3-second")?.let(routes::add)
         val mapping = Mapping(preferences.getInt("tap-v3-channel-left", -1), preferences.getInt("tap-v3-channel-right", -1))
-        val left = preferences.getFloat("tap-v3-left", Float.NaN).toDouble()
-        val right = preferences.getFloat("tap-v3-right", Float.NaN).toDouble()
-        val minimum = preferences.getFloat("tap-v3-min", Float.NaN).toDouble()
-        val sharpness = preferences.getFloat("tap-v3-sharp", Float.NaN).toDouble()
         val count = routes.sumOf { it.format.count }
-        if (!mapping.valid(count) || count !in 2..8 ||
-            listOf(left, right, minimum, sharpness).any { !it.isFinite() }) return null
+        if (!mapping.valid(count) || count !in 2..8) return null
+        val encoded = preferences.getString("tap-model-v1", null)
+        val model = encoded?.let { TapModel.decode(it) ?: return null }
+        val legacy = if (model == null) {
+            fun read(key: String) = preferences.getFloat("tap-v3-$key", Float.NaN).toDouble()
+            val detector = LegacyDetector(read("left"), read("right"), read("min"), read("sharp"))
+            if (!detector.left.isFinite() || !detector.right.isFinite() ||
+                !detector.minimum.isFinite() || !detector.sharpness.isFinite()) return null
+            detector
+        } else null
         val gains = ChannelGains(List(count) { preferences.getInt("tap-v3-gain-$it", 0).coerceIn(-12, 12) })
-        return Profile(routes, mapping, gains, left, right, minimum, sharpness)
+        return Profile(routes, mapping, gains, model, legacy)
     }
 
     private fun readRoute(prefix: String): PaddleInputs.Route? {
@@ -235,24 +263,24 @@ internal class AcousticPaddles(
                 status(if (count >= 2) "Gently blow near each mic and watch which meter responds. Assign a different channel to each side."
                     else "Android returned one channel. Try Stereo, a different input, or another recording mode.")
             } else if (mode == Mode.TEST) {
-                status("Test mode. Adjust your grip and tap each side. The PC receives no paddle input.")
+                status(if (saved?.legacy != null) "Testing previous calibration. Run Grip and taps to train the new detector."
+                    else "Testing trained paddles. Adjust your grip and tap each side. The PC receives no paddle input.")
             }
 
             val energy = DoubleArray(count)
             val edges = DoubleArray(count)
             val previousSamples = DoubleArray(count)
             val meterValues = IntArray(count)
-            val left = mutableListOf<Sample>()
-            val right = mutableListOf<Sample>()
+            val left = mutableListOf<Impact>()
+            val right = mutableListOf<Impact>()
+            val grip = mutableListOf<Impact>()
+            var detector = ImpactDetector()
             var calibration: Mapping? = null
             var calibrationGains: ChannelGains? = null
-            var floor = 30.0
-            var previous = 30.0
             var lastTap = SystemClock.elapsedRealtime()
             var lastMeter = 0L
             var lastRouteCheck = lastTap
             var gripUntil = 0L
-            var gripPeak = 0.0
             var tapUntil = 0L
 
             while (generation == current) {
@@ -312,32 +340,32 @@ internal class AcousticPaddles(
                     calibrationGains = gains
                     left.clear()
                     right.clear()
-                    floor = 30.0
-                    previous = 30.0
-                    gripPeak = 0.0
+                    grip.clear()
+                    detector = ImpactDetector()
+                    lastTap = now
                     gripUntil = now + 3800
                     tapUntil = 0
                     stage(2)
-                    status("Hold the phone as you play. Shift your grip normally for four seconds.")
+                    status("For four seconds, shift your grip as you play. Avoid paddle taps so the detector can learn grip noise.")
                 }
 
                 val mapping = saved?.mapping ?: calibration ?: continue
                 val a = energy[mapping.left]
                 val b = energy[mapping.right]
-                val total = a + b
-                val sample = Sample(
-                    sqrt(total / 2),
-                    ln((a + 1) / (b + 1)),
-                    sqrt((edges[mapping.left] + edges[mapping.right]) / max(1.0, total))
-                )
-                val before = previous
-                previous = sample.level
-                if (sample.level < floor * 3.0) floor = floor * .97 + sample.level * .03
+                val edgeL = edges[mapping.left]
+                val edgeR = edges[mapping.right]
+                val muted = now < muteUntil
+                val impact = if (saved?.legacy == null) detector.accept(a, b, edgeL, edgeR, muted) else null
 
                 if (mode == Mode.SETUP) {
                     if (gripUntil != 0L) {
-                        gripPeak = max(gripPeak, sample.level)
-                        if (now < gripUntil) continue
+                        if (now < gripUntil) {
+                            if (impact != null && now - lastTap >= 100 && grip.size < TapModel.MAX_GRIPS) {
+                                grip.add(impact)
+                                lastTap = now
+                            }
+                            continue
+                        }
                         gripUntil = 0
                         tapUntil = now + 30_000
                         lastTap = now
@@ -351,38 +379,33 @@ internal class AcousticPaddles(
                         status("Calibration timed out. Check the selected meters and try again.")
                         continue
                     }
-                    val minimum = max(max(130.0, floor * 4.5), gripPeak * 1.45)
-                    if (now - lastTap < 380 || now < muteUntil || sample.level < minimum ||
-                        sample.level < before * 1.8 || sample.sharpness < .14) continue
+                    if (impact == null || now - lastTap < 380) continue
                     lastTap = now
-                    if (left.size < 5) {
-                        left.add(sample)
-                        status(if (left.size == 5) "Now tap the right frame five times." else "Left frame · ${left.size} / 5")
+                    if (left.size < TapModel.TAPS) {
+                        left.add(impact)
+                        status(if (left.size == TapModel.TAPS) "Now tap the right frame five times." else "Left frame · ${left.size} / 5")
                     } else {
-                        right.add(sample)
+                        right.add(impact)
                         status("Right frame · ${right.size} / 5")
-                        if (right.size == 5) {
+                        if (right.size == TapModel.TAPS) {
                             calibration = null
                             calibrationGains = null
-                            val valid = saveCalibration(routes, mapping, gains, left, right, gripPeak)
+                            val model = TapModel.train(left, right, grip)
+                            if (generation != current) return
+                            if (model != null) saveCalibration(routes, mapping, gains, model)
                             stage(1)
-                            status(if (valid) "Calibration saved. Use Test taps to check both sides."
-                                else "The selected channels did not separate in the expected order. Check the mapping and channel gains.")
+                            status(if (model != null) "Detector trained and saved. Use Test taps to check both sides."
+                                else "Couldn’t reliably tell the sides apart. Check the meters and retry with evenly spaced taps.")
                         }
                     }
                     continue
                 }
 
-                val profile = saved ?: continue
-                if (now - lastTap < 165 || now < muteUntil || sample.level < max(profile.minimum, floor * 4.5) ||
-                    sample.level < before * 1.8 || sample.sharpness < profile.sharpness) continue
-                val dl = abs(sample.balance - profile.left)
-                val dr = abs(sample.balance - profile.right)
-                val separation = abs(profile.left - profile.right)
-                if (abs(dl - dr) < separation * .35 || min(dl, dr) > separation * .65) continue
+                val side = saved?.legacy?.detect(a, b, edgeL + edgeR)
+                    ?: impact?.let { saved?.model?.predict(it) } ?: continue
+                if (now - lastTap < 165 || muted) continue
                 if (dual) checkRoutes(active)
                 lastTap = now
-                val side = if (dl < dr) 0 else 1
                 if (generation != current) break
                 if (mode == Mode.TEST) status(if (side == 0) "Left tap detected" else "Right tap detected") else tap(side)
             }
@@ -408,16 +431,8 @@ internal class AcousticPaddles(
 
     private fun saveCalibration(
         routes: List<PaddleInputs.Route>, mapping: Mapping, gains: ChannelGains,
-        left: List<Sample>, right: List<Sample>, gripPeak: Double
-    ): Boolean {
-        val l = left.map { it.balance }.sorted()[2]
-        val r = right.map { it.balance }.sorted()[2]
-        val distance = l - r
-        val spread = max(left.map { abs(it.balance - l) }.sorted()[3], right.map { abs(it.balance - r) }.sorted()[3])
-        if (l < .20 || r > -.20 || distance < .55 || spread > distance * .40) return false
-        val taps = left + right
-        val threshold = max(gripPeak * 1.45, taps.map { it.level }.sorted()[1] * .72)
-        val sharpness = max(.14, taps.map { it.sharpness }.sorted()[1] * .75)
+        model: TapModel
+    ) {
         val editor = preferences.edit()
         for ((index, route) in routes.withIndex()) {
             val prefix = if (index == 0) "tap-v3" else "tap-v3-second"
@@ -432,9 +447,9 @@ internal class AcousticPaddles(
         gains.decibels.forEachIndexed { channel, gain -> editor.putInt("tap-v3-gain-$channel", gain) }
         editor
             .putInt("tap-v3-channel-left", mapping.left).putInt("tap-v3-channel-right", mapping.right)
-            .putFloat("tap-v3-left", l.toFloat()).putFloat("tap-v3-right", r.toFloat())
-            .putFloat("tap-v3-min", threshold.toFloat()).putFloat("tap-v3-sharp", sharpness.toFloat()).apply()
-        return true
+            .putString("tap-model-v1", model.encode())
+            .remove("tap-v3-left").remove("tap-v3-right").remove("tap-v3-min").remove("tap-v3-sharp")
+            .apply()
     }
 
     private fun meter(rms: Double): Int =

@@ -21,13 +21,17 @@ OLED mode dims during a held touch and draws black after five seconds by default
 
 ## Acoustic paddles
 
-On Android, open **Settings → Microphones**. Choose an input device and start the meters. If you only see one active channel, try another device or switch between Unprocessed and Standard recording. Gently blow near one microphone at a time and use the meters to assign a different channel to **Left frame** and **Right frame**. Choose **Grip and taps** to verify the mapping, sample ordinary grip changes, and record five taps on each side. Use **Test taps** before enabling the paddles in a keymap's **Feedback** settings. Earlier paddle profiles need recalibration.
+On Android, open **Settings → Microphones**. Choose an input device and start the meters. If you only see one active channel, try another device or switch between Unprocessed and Standard recording. Gently blow near one microphone at a time and use the meters to assign a different channel to **Left frame** and **Right frame**.
+
+Choose **Grip and taps** to train the detector. Shift your grip normally for four seconds without tapping. Then tap the left edge five times and the right edge five times, leaving about half a second between taps. Use **Test taps** to check both sides and ordinary grip changes before enabling paddles in a keymap's **Feedback** settings.
+
+The phone saves measurements of each impact, including stereo balance, sharpness and decay. A nearest-neighbor classifier compares new impacts with these examples and ignores uncertain matches. Each side must pass at least four of five checks with the tap being checked excluded from training. Your previous calibration stays active until training succeeds.
 
 If a camera app can record stereo on the phone, start with **System default → Stereo** and choose the recording mode that works there. The meters show the stream format and the number of input channels Android reports when available. If the phone lists two built-in inputs, you can also select them under **Input device** and **Second input**. PadForge checks whether Android routes both recordings separately. If Android changes the routes, **Try one stream** switches to system-default stereo and keeps the current recording mode. Indexed channel formats are available under **Channels**. Check that each physical mic moves a different meter before calibrating.
 
 Audio samples are processed locally and discarded. Some phones duplicate a mixed signal across multiple channels, so two meters still need to pass calibration. A phone case, heavy game rumble or a change in grip can also affect detection. On-screen paddles are available as a fallback.
 
-If one microphone is quieter, adjust **Gain** under its live meter. Gains range from −12 to +12 dB and affect the meters immediately. Run **Grip and taps** after changing a gain so the new levels and tap thresholds are saved together for **Test taps** and gameplay.
+If one microphone is quieter, adjust **Gain** under its live meter. Gains range from −12 to +12 dB and affect the meters immediately. Run **Grip and taps** after changing a gain so the new levels and detector are saved together for **Test taps** and gameplay.
 
 New and duplicated controls start unassigned. Assigning an output already in use offers to replace the old assignment. Replacement clears only the conflicting output, leaving the previous control and any other outputs in place. Existing keymaps retain their saved bindings until you edit them.
 

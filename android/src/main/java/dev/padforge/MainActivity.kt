@@ -134,8 +134,9 @@ class MainActivity : Activity(), SensorEventListener {
             for (device in paddleInputs.devices()) {
                 devices.put(JSONObject().put("id", device.id).put("name", paddleInputs.label(device)))
             }
-            call("micInputs", "$devices,${paddles.preferredDeviceId()},${JSONObject.quote(paddles.preferredSource().name)}," +
-                "${paddles.preferredDeviceId(1)},${JSONObject.quote(paddles.preferredChannelFormat().name)}")
+            val preferred = paddles.inputPreferences()
+            call("micInputs", "$devices,${preferred.primary},${JSONObject.quote(preferred.source.name)}," +
+                "${preferred.secondary},${JSONObject.quote(preferred.channels.name)}")
         }
         @JavascriptInterface fun configureMicInput(id: Int, source: String, secondId: Int, channelFormat: String) = runOnUiThread {
             paddles.configureInput(id, secondId, source, channelFormat)
