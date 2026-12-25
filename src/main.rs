@@ -17,15 +17,17 @@ fn main() -> std::io::Result<()> {
         println!("PC address    {}", probe.local_addr()?.ip());
     }
     let session = crypto::Session::new();
-    let pad = output::Pad::connect();
-    println!(
-        "Keyboard and mouse ready. Xbox 360 {}",
-        if pad.is_some() {
-            "ready"
-        } else {
-            "unavailable (check ViGEmClient.dll and bus driver)"
+    println!("Keyboard and mouse ready.");
+    let pad = match output::Pad::connect() {
+        Ok(device) => {
+            println!("Xbox 360 ready");
+            Some(device)
         }
-    );
+        Err(error) => {
+            eprintln!("Xbox 360 unavailable. {error}");
+            None
+        }
+    };
     let mut desktop = output::Desktop::default();
     let mut latest = 0;
     let mut last = None::<Instant>;

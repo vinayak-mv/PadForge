@@ -24,13 +24,40 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: nefarius/ViGEmClient
+          ref: master
+          path: target/vigem-src
+          persist-credentials: false
+      - name: Configure the x64 Xbox client
+        run: cmake -S target/vigem-src -B target/vigem-build -A x64 -DViGEmClient_DLL=ON -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON
+      - name: Build ViGEmClient.dll
+        run: cmake --build target/vigem-build --config Release --target ViGEmClientShared
       - run: cargo test --locked
       - run: cargo build --release --locked
+      - name: Package and validate the Xbox client
+        shell: pwsh
+        run: |
+          Copy-Item target/vigem-build/Release/ViGEmClient.dll target/release/
+          Copy-Item target/vigem-src/LICENSE target/release/ViGEmClient-LICENSE.txt
+          $dll = [System.Runtime.InteropServices.NativeLibrary]::Load((Resolve-Path target/release/ViGEmClient.dll).Path)
+          try {
+            foreach ($name in 'vigem_alloc','vigem_connect','vigem_target_x360_alloc','vigem_target_add','vigem_target_x360_update','vigem_target_x360_register_notification') {
+              [void][System.Runtime.InteropServices.NativeLibrary]::GetExport($dll, $name)
+            }
+          } finally {
+            [System.Runtime.InteropServices.NativeLibrary]::Free($dll)
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: PadForge-Windows-x64
           path: |
             target/release/padforge.exe
+            target/release/ViGEmClient.dll
+            target/release/ViGEmClient-LICENSE.txt
             studio/
             README.md
   android:

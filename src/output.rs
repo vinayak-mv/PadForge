@@ -25,9 +25,9 @@ pub struct Pad {
 }
 impl Pad {
     // Only load the explicitly installed x64 client next to our executable.
-    pub fn connect() -> Option<Self> {
+    pub fn connect() -> Result<Self, String> {
         let path = std::env::current_exe()
-            .ok()?
+            .map_err(|e| e.to_string())?
             .with_file_name("ViGEmClient.dll");
         let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
         unsafe {
@@ -37,12 +37,17 @@ impl Pad {
                 LOAD_LIBRARY_SEARCH_SYSTEM32 | LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR,
             );
             if lib.is_null() {
-                return None;
+                let error = std::io::Error::last_os_error();
+                return Err(format!(
+                    "Could not load {}. Keep the x64 DLL beside padforge.exe. {error}",
+                    path.display()
+                ));
             }
             macro_rules! function {
                 ($name:literal,$ty:ty) => {
                     std::mem::transmute::<unsafe extern "system" fn() -> isize, $ty>(
-                        GetProcAddress(lib, concat!($name, "\0").as_ptr())?,
+                        GetProcAddress(lib, concat!($name, "\0").as_ptr())
+                            .ok_or_else(|| format!("ViGEmClient.dll lacks {}", $name))?,
                     )
                 };
             }
@@ -67,15 +72,30 @@ impl Pad {
                 ) -> u32
             );
             let client = alloc();
-            if client.is_null() || connect(client) != 0x20000000 {
-                return None;
+            if client.is_null() {
+                return Err("ViGEm client allocation failed".into());
+            }
+            let status = connect(client);
+            if status != 0x20000000 {
+                return Err(format!(
+                    "Cannot connect to ViGEmBus (0x{status:08X}). Check the bus driver."
+                ));
             }
             let target = create();
-            if target.is_null() || add(client, target) != 0x20000000 {
-                return None;
+            if target.is_null() {
+                return Err("Xbox target allocation failed".into());
             }
-            notify(client, target, feedback, std::ptr::null_mut());
-            Some(Self {
+            let status = add(client, target);
+            if status != 0x20000000 {
+                return Err(format!(
+                    "ViGEmBus could not add the Xbox controller (0x{status:08X})"
+                ));
+            }
+            let status = notify(client, target, feedback, std::ptr::null_mut());
+            if status != 0x20000000 {
+                eprintln!("Rumble unavailable (0x{status:08X})");
+            }
+            Ok(Self {
                 client,
                 target,
                 update,
