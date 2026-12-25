@@ -12,6 +12,7 @@ import android.os.Build
 internal class PaddleInputs(private val audio: AudioManager) {
     data class Format(val source: Int, val count: Int, val indexMask: Int = 0)
     data class Capture(val recorder: AudioRecord, val format: Format)
+    data class Route(val identity: String, val deviceId: Int, val format: Format)
 
     fun devices(): List<AudioDeviceInfo> =
         audio.getDevices(AudioManager.GET_DEVICES_INPUTS).asList()
@@ -21,9 +22,23 @@ internal class PaddleInputs(private val audio: AudioManager) {
         return "${device.type}|${device.productName}|$address"
     }
 
-    fun label(device: AudioDeviceInfo): String =
-        if (device.type == AudioDeviceInfo.TYPE_BUILTIN_MIC) "Built-in microphone input"
-        else device.productName.toString().ifBlank { "Audio input ${device.id}" }
+    fun label(device: AudioDeviceInfo): String {
+        fun baseLabel(input: AudioDeviceInfo) =
+            if (input.type == AudioDeviceInfo.TYPE_BUILTIN_MIC) "Built-in microphone"
+            else input.productName.toString().ifBlank { "Audio input" }
+        val name = baseLabel(device)
+        return if (devices().count { baseLabel(it) == name } > 1) "$name · input ${device.id}" else name
+    }
+
+    fun resolve(route: Route): AudioDeviceInfo? {
+        val matching = devices().filter { identity(it) == route.identity }
+        return matching.firstOrNull { it.id == route.deviceId } ?: matching.singleOrNull()
+    }
+
+    fun monoFormat(raw: Boolean) = Format(source(raw), 1)
+
+    fun isSilenced(recorder: AudioRecord): Boolean =
+        Build.VERSION.SDK_INT >= 29 && recorder.activeRecordingConfiguration?.isClientSilenced == true
 
     @SuppressLint("MissingPermission")
     fun open(device: AudioDeviceInfo?, previous: Format?, raw: Boolean): Capture {
@@ -72,7 +87,7 @@ internal class PaddleInputs(private val audio: AudioManager) {
                 if (count in 3..8) indexMasks.add((1 shl count) - 1)
             }
         }
-        val source = if (raw) MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.DEFAULT
+        val source = source(raw)
         return buildList {
             for (mask in indexMasks.sortedByDescending { Integer.bitCount(it) }) {
                 if (Integer.bitCount(mask) > 2) add(Format(source, Integer.bitCount(mask), mask))
@@ -82,6 +97,9 @@ internal class PaddleInputs(private val audio: AudioManager) {
             add(Format(source, 1))
         }
     }
+
+    private fun source(raw: Boolean) =
+        if (raw) MediaRecorder.AudioSource.UNPROCESSED else MediaRecorder.AudioSource.DEFAULT
 
     @SuppressLint("MissingPermission")
     private fun build(format: Format): AudioRecord {

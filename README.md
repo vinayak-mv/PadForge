@@ -23,7 +23,9 @@ OLED mode dims during a held touch and draws black after five seconds by default
 
 On Android, open **Settings → Microphones**. Choose an input device and start the meters. If you only see one active channel, try another device or switch between Unprocessed and Standard recording. Gently blow near one microphone at a time and use the meters to assign a different channel to **Left frame** and **Right frame**. Choose **Grip and taps** to verify the mapping, sample ordinary grip changes, and record five taps on each side. Use **Test taps** before enabling the paddles in a keymap's **Feedback** settings. Earlier paddle profiles need recalibration.
 
-Audio samples are processed locally and discarded. PadForge can map channels of one Android input stream. Some phones expose one channel or duplicate a mixed signal across multiple channels, so an input with two meters still needs to pass calibration. A phone case, heavy game rumble or a change in grip can also affect detection. On-screen paddles are available on those devices.
+If the phone lists two built-in inputs, choose one under **Input device** and the other under **Second input**. PadForge labels duplicate names with their Android input IDs. It tries to open both as individual mono recordings and checks that Android routes them separately. If Android reroutes or silences a recording, try Standard mode or a single multichannel input.
+
+Audio samples are processed locally and discarded. Some phones duplicate a mixed signal across multiple channels, so two meters still need to pass calibration. A phone case, heavy game rumble or a change in grip can also affect detection. On-screen paddles are available as a fallback.
 
 New and duplicated controls start unassigned. Assigning an output already in use offers to replace the old assignment. Replacement clears only the conflicting output, leaving the previous control and any other outputs in place. Existing keymaps retain their saved bindings until you edit them.
 

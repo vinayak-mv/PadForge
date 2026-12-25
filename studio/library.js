@@ -277,10 +277,11 @@ if(mobile){
 const microphoneActions={stopMic:'stop',calibratePaddles:'grip',testPaddles:'test'}
 for(const [id,action] of Object.entries(microphoneActions))$(id).onclick=()=>phone?.micAction?.(action)
 $('startMeters').onclick=()=>{
-  phone?.configureMicInput?.(Number($('micInput').value),$('micSource').value==='raw')
+  phone?.configureMicInput?.(Number($('micInput').value),$('micSource').value==='raw',Number($('micSecondInput').value))
   phone?.micAction?.('meters')
 }
-for(const id of ['micInput','micSource'])$(id).onchange=()=>{
+for(const id of ['micInput','micSecondInput','micSource'])$(id).onchange=()=>{
+  if(id==='micInput')updateSecondMic()
   phone?.micAction?.('stop')
   $('paddleStatus').textContent='Start meters to check the selected input.'
 }
@@ -293,14 +294,25 @@ $('openMicSettings').onclick=()=>{
   heading.focus({preventScroll:true})
 }
 window.paddleStatus=message=>{$('paddleStatus').textContent=message}
-let micStage=0, micInputInitialized=false
-window.micInputs=(devices,preferred,raw=true)=>{
+let micStage=0, micInputInitialized=false, micDevices=[]
+function updateSecondMic(selected=$('micSecondInput').value){
+  const primary=Number($('micInput').value)
+  const choices=primary?micDevices.filter(device=>device.id!==primary):[]
+  const second=$('micSecondInput')
+  second.replaceChildren(new Option('None','0'),...choices.map(device=>new Option(device.name,String(device.id))))
+  second.value=[...second.options].some(option=>option.value===selected)?selected:'0'
+  $('secondMicRow').hidden=choices.length===0
+}
+window.micInputs=(devices,preferred,raw=true,preferredSecond=0)=>{
   const field=$('micInput')
   const previous=micInputInitialized?field.value:String(preferred)
+  const second=micInputInitialized?$('micSecondInput').value:String(preferredSecond)
   if(!micInputInitialized)$('micSource').value=raw?'raw':'standard'
   micInputInitialized=true
+  micDevices=devices
   field.replaceChildren(new Option('System default','0'),...devices.map(device=>new Option(device.name,String(device.id))))
   field.value=[...field.options].some(option=>option.value===previous)?previous:'0'
+  updateSecondMic(second)
 }
 window.micChannels=(labels,route)=>{
   $('micRouted').textContent=route?route+' · '+labels.length+(labels.length===1?' channel':' channels'):''

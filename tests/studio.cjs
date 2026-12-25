@@ -57,8 +57,8 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
       window.Phone={
         orient(v){window.requested=v}, keepAwake(){}, tilt(){return '0'}, tap(){},
         connect(){}, stop(){}, micAction(value){window.micCommand=value},
-        listMicInputs(){window.micInputs([{id:9,name:'USB input'}],0)},
-        configureMicInput(id,raw){window.micInputConfig=[id,raw]},
+        listMicInputs(){window.micInputs([{id:9,name:'Built-in microphone · input 9'},{id:10,name:'Built-in microphone · input 10'}],0)},
+        configureMicInput(id,raw,second){window.micInputConfig=[id,raw,second]},
         mapMicChannels(left,right){window.micMapping=[left,right]},
         finishTransfer(id, accepted){window.transfer={id,accepted}}, send(packet){
           window.lastPacket=packet
@@ -142,9 +142,11 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     assert.equal(await page.locator('#deviceHeading').isVisible(),true)
     assert.equal(await page.locator('#micHeading').isVisible(),true)
     await page.selectOption('#micInput','9')
+    assert.deepEqual(await page.locator('#micSecondInput option').evaluateAll(options=>options.map(option=>option.value)),['0','10'])
+    await page.selectOption('#micSecondInput','10')
     await page.selectOption('#micSource','standard')
     await page.click('#startMeters')
-    assert.deepEqual(await page.evaluate(()=>window.micInputConfig),[9,false])
+    assert.deepEqual(await page.evaluate(()=>window.micInputConfig),[9,false,10])
     await page.evaluate(()=>{window.micChannels(['Channel 1'],'USB input');window.micStage(0)})
     assert.equal(await page.locator('#micMapping').isVisible(),false)
     assert.equal(await page.locator('#calibratePaddles').isDisabled(),true)
