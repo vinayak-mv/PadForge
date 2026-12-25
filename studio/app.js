@@ -235,7 +235,8 @@ function add(c){
 $('add').onclick=()=>add(control('Button','New','A',40,8,20,18))
 $('copy').onclick=()=>{
   const c=clone(controls()[selected])
-  c.x=(c.x+5)%(101-c.w);c.y=(c.y+6)%(101-c.h)
+  c.x=c.x+5<=100-c.w?c.x+5:0
+  c.y=c.y+6<=100-c.h?c.y+6:0
   add(c)
 }
 $('remove').onclick=()=>{controls().splice(selected,1);selected=0;persist();render()}

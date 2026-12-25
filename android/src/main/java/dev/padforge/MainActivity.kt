@@ -18,8 +18,8 @@ import kotlin.math.*
 
 class MainActivity : Activity(), SensorEventListener {
     private lateinit var web: WebView
-    private val sensors by lazy { getSystemService(SensorManager::class.java) }
-    private val motor by lazy { getSystemService(Vibrator::class.java) }
+    private val sensors by lazy { requireNotNull(getSystemService(SensorManager::class.java)) }
+    private val motor by lazy { requireNotNull(getSystemService(Vibrator::class.java)) }
     private val worker = Executors.newSingleThreadExecutor()
     private var upload: ValueCallback<Array<Uri>>? = null
     private var export = ""
@@ -114,6 +114,7 @@ class MainActivity : Activity(), SensorEventListener {
         private val key = SecretKeySpec(decode(hex), "AES")
         private val salt = SecureRandom().nextInt()
         private var seq = System.currentTimeMillis() * 1000
+        private val started = seq
         private var latest = 0L
         private var lastStatus = 0L
         private var lastAck = 0L
@@ -135,7 +136,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val input = ByteBuffer.wrap(reply.data)
                 val raw = input.long
                 val id = raw and Long.MAX_VALUE
-                if (reply.length == 30 && raw < 0 && id > latest && id <= seq && input.int == salt) {
+                if (reply.length == 30 && raw < 0 && id > started && id > latest && id <= seq && input.int == salt) {
                     cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, reply.data, 0, 12))
                     val state = cipher.doFinal(reply.data, 12, 18)
                     latest = id
