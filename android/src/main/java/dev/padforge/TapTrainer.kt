@@ -57,7 +57,7 @@ internal class TapTrainer(start: Long) {
         }
         if (impact == null || now < acceptAfter) {
             if (now >= showHintAt) {
-                message += "\nNo tap detected. Check that your grip or case leaves the microphones clear."
+                message += "\nNo clear arrival timing. Check mic clearance or try Unprocessed stereo."
                 showHintAt = Long.MAX_VALUE
             }
             return
@@ -151,8 +151,12 @@ internal class TapTrainer(start: Long) {
         message = if (phase == Phase.BASELINE) {
             "Tap $name at your usual strength. Pause half a second between taps.\nExamples collected · $count"
         } else {
-            val advice = if (count >= TapModel.MAX_TAPS_PER_SIDE) "Check mic clearance and tap the edge consistently."
-                else "Vary tap strength slightly."
+            val advice = when {
+                sides.all { it.examples.size >= 10 } && !model().hasStereoSeparation() ->
+                    "Both sides have similar arrival times. Check mic clearance or try another stereo mode."
+                count >= TapModel.MAX_TAPS_PER_SIDE -> "Tap the edge consistently with your normal grip."
+                else -> "Vary tap strength slightly."
+            }
             "Tap $name. $advice\nRecent checks passed · Left ${sides[0].progress} · Right ${sides[1].progress}"
         }
     }

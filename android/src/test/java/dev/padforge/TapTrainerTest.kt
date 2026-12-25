@@ -7,8 +7,8 @@ class TapTrainerTest {
     private val trainer = TapTrainer(0)
     private var time = 0L
     private val taps = listOf(
-        Impact(-2.0, -1.5, -6.0, 11.0, -37.0),
-        Impact(-9.0, -8.5, -6.0, 11.0, -37.0)
+        Impact(2.0, -6.0, 11.0, .6, .4),
+        Impact(-5.0, -6.0, 11.0, .7, .3)
     )
 
     private fun advance(ms: Long, impact: Impact? = null) {
@@ -31,7 +31,7 @@ class TapTrainerTest {
         repeat(80) {
             val side = trainer.targetSide ?: return counts
             counts[side]++
-            advance(800, taps[side].copy(level = -38.0 + counts[side] % 3))
+            advance(800, taps[side].copy(sharpness = -7.0 + counts[side] % 3))
         }
         fail("Did not reach grip check")
         return counts
@@ -43,7 +43,7 @@ class TapTrainerTest {
         assertTrue(counts.all { it > 5 })
         assertFalse(trainer.finished)
         assertNull(trainer.result)
-        advance(1000, taps[0].copy(level = -70.0))
+        advance(1000, taps[0].copy(acceleration = 4.0))
         advance(3800)
         assertTrue(trainer.finished)
         val restored = requireNotNull(TapModel.decode(requireNotNull(trainer.result).encode()))
@@ -53,7 +53,7 @@ class TapTrainerTest {
 
     @Test fun asksForMoreExamplesAfterAGripChangeOnOneSide() {
         startPractice()
-        val shifted = taps[0].copy(balance = 5.0, edgeBalance = 6.0)
+        val shifted = taps[0].copy(delay = 12.0)
         val counts = IntArray(2)
         while (trainer.targetSide != null) {
             val side = requireNotNull(trainer.targetSide)
@@ -88,7 +88,7 @@ class TapTrainerTest {
 
     @Test fun ambiguousSignalsNeverPassByAccumulatingTaps() {
         startPractice()
-        repeat(100) { advance(800, taps[0].copy(balance = -5.0, edgeBalance = -5.0)) }
+        repeat(100) { advance(800, taps[0].copy(delay = 0.0)) }
         assertFalse(trainer.finished)
         assertNotNull(trainer.targetSide)
         advance(60_000)
@@ -101,19 +101,19 @@ class TapTrainerTest {
         repeat(3) { advance(120, taps[1]) }
         assertEquals(0, trainer.targetSide)
         advance(8000)
-        assertTrue(trainer.message.contains("No tap detected"))
+        assertTrue(trainer.message.contains("No clear arrival timing"))
         repeat(4) { advance(16_000, taps[0]) }
         assertFalse(trainer.finished)
         assertEquals(1, trainer.targetSide)
-        assertFalse(trainer.message.contains("No tap detected"))
+        assertFalse(trainer.message.contains("No clear arrival timing"))
     }
 
-    @Test fun readsPreviousFiveTapProfilesAndRejectsInvalidCounts() {
+    @Test fun requiresNewTimingSamplesForOlderProfilesAndRejectsInvalidCounts() {
         val original = TapModel(List(5) { taps[0] }, List(5) { taps[1] }, emptyList())
         val oldFormat = original.encode().substringAfter(';')
-        val model = requireNotNull(TapModel.decode(oldFormat))
-        assertEquals(1, model.predict(taps[1]))
-        assertNull(TapModel.decode("v2,5,8;$oldFormat"))
-        assertNull(TapModel.decode("v2,-1,11;$oldFormat"))
+        assertNull(TapModel.decode(oldFormat))
+        assertNull(TapModel.decode("v2,5,5;$oldFormat"))
+        assertNull(TapModel.decode("v3,5,8;$oldFormat"))
+        assertNull(TapModel.decode("v3,-1,11;$oldFormat"))
     }
 }

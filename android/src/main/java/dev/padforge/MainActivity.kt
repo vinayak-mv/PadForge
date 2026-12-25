@@ -50,7 +50,7 @@ class MainActivity : Activity(), SensorEventListener {
     private val matrix = FloatArray(9)
     private val paddleInputs by lazy { PaddleInputs(requireNotNull(getSystemService(AudioManager::class.java))) }
     private val paddles by lazy {
-        AcousticPaddles(paddleInputs, getPreferences(MODE_PRIVATE),
+        AcousticPaddles(paddleInputs, sensors, getPreferences(MODE_PRIVATE),
             { message -> call("paddleStatus", JSONObject.quote(message)) },
             { side -> call("frameTap", side.toString()) },
             { channels, route, gains -> call("micChannels", "${JSONArray(channels)},${JSONObject.quote(route)},${JSONArray(gains)}") },

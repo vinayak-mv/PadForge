@@ -2,6 +2,7 @@ package dev.padforge
 
 import android.annotation.SuppressLint
 import android.content.SharedPreferences
+import android.hardware.SensorManager
 import android.media.AudioDeviceInfo
 import android.media.AudioRecord
 import android.os.SystemClock
@@ -10,6 +11,7 @@ import kotlin.math.*
 
 internal class AcousticPaddles(
     private val inputs: PaddleInputs,
+    private val sensors: SensorManager,
     private val preferences: SharedPreferences,
     private val status: (String) -> Unit,
     private val tap: (Int) -> Unit,
@@ -27,33 +29,13 @@ internal class AcousticPaddles(
 
     private data class Profile(
         val routes: List<PaddleInputs.Route>, val mapping: Mapping, val gains: ChannelGains,
-        val model: TapModel?, val legacy: LegacyDetector?
+        val model: TapModel?
     )
 
-    // Keep existing calibrations usable until the first successful training session.
-    private class LegacyDetector(val left: Double, val right: Double, val minimum: Double, val sharpness: Double) {
-        private var previous = 30.0
-        private var floor = 30.0
-
-        fun detect(a: Double, b: Double, edges: Double): Int? {
-            val total = a + b
-            val level = sqrt(total / 2)
-            val before = previous
-            previous = level
-            if (level < floor * 3) floor = floor * .97 + level * .03
-            if (level < max(minimum, floor * 4.5) || level < before * 1.8 ||
-                sqrt(edges / max(1.0, total)) < sharpness) return null
-            val balance = ln((a + 1) / (b + 1))
-            val dl = abs(balance - left)
-            val dr = abs(balance - right)
-            val separation = abs(left - right)
-            if (abs(dl - dr) < separation * .35 || min(dl, dr) > separation * .65) return null
-            return if (dl < dr) 0 else 1
-        }
-    }
     private data class ActiveInput(val capture: PaddleInputs.Capture, val device: AudioDeviceInfo, val channelStart: Int) {
         val recorder = capture.recorder
         val samples = ShortArray(384 * capture.format.count)
+        var frames = 0
     }
 
     private class InputUnavailable(message: String) : IllegalStateException(message)
@@ -127,17 +109,10 @@ internal class AcousticPaddles(
         val mapping = Mapping(preferences.getInt("tap-v3-channel-left", -1), preferences.getInt("tap-v3-channel-right", -1))
         val count = routes.sumOf { it.format.count }
         if (!mapping.valid(count) || count !in 2..8) return null
-        val encoded = preferences.getString("tap-model-v1", null)
-        val model = encoded?.let { TapModel.decode(it) ?: return null }
-        val legacy = if (model == null) {
-            fun read(key: String) = preferences.getFloat("tap-v3-$key", Float.NaN).toDouble()
-            val detector = LegacyDetector(read("left"), read("right"), read("min"), read("sharp"))
-            if (!detector.left.isFinite() || !detector.right.isFinite() ||
-                !detector.minimum.isFinite() || !detector.sharpness.isFinite()) return null
-            detector
-        } else null
+        // Older models contain no arrival measurements. Retain their route and gains for retraining.
+        val model = preferences.getString("tap-model-v1", null)?.let(TapModel::decode)
         val gains = ChannelGains(List(count) { preferences.getInt("tap-v3-gain-$it", 0).coerceIn(-12, 12) })
-        return Profile(routes, mapping, gains, model, legacy)
+        return Profile(routes, mapping, gains, model)
     }
 
     private fun readRoute(prefix: String): PaddleInputs.Route? {
@@ -178,8 +153,9 @@ internal class AcousticPaddles(
     ) {
         val previousProfile = profile()
         val saved = previousProfile.takeUnless { mode == Mode.SETUP }
-        if (mode != Mode.SETUP && saved == null) {
-            status("Map two microphone channels and calibrate the paddles first.")
+        if (mode != Mode.SETUP && (saved?.model == null || saved.routes.size != 1)) {
+            channels(emptyList(), "", emptyList())
+            status("Run Grip and taps with Stereo to learn tap timing and motion.")
             return
         }
         val devices = inputs.devices()
@@ -197,6 +173,8 @@ internal class AcousticPaddles(
         }
 
         val captures = mutableListOf<PaddleInputs.Capture>()
+        val motion = PaddleMotion(sensors)
+        var framesRead = 0L
         val systemDefault = saved?.routes?.first()?.systemDefault ?: (deviceId == 0)
         try {
             for ((position, device) in requested.withIndex()) {
@@ -215,7 +193,9 @@ internal class AcousticPaddles(
                 val samples = ShortArray(384 * capture.format.count)
                 // Warm up the recorder so Android can report its actual route.
                 for (attempt in 0 until 20) {
-                    check(recorder.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING) > 0)
+                    val read = recorder.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING)
+                    check(read > 0)
+                    framesRead += read / capture.format.count
                     if (recorder.routedDevice != null || generation != current) break
                 }
                 if (current != generation) return
@@ -259,13 +239,14 @@ internal class AcousticPaddles(
                     (saved?.gains ?: initialGains).decibels)
             }
             if (mode == Mode.SETUP) {
-                stage(if (count >= 2) 1 else 0)
-                status(if (count >= 2) "Gently blow near each mic and watch which meter responds. Assign a different channel to each side."
+                stage(if (dual) 4 else if (count >= 2) 1 else 0)
+                status(if (dual) "Two separate recordings have independent clocks. Try one stream for tap timing."
+                    else if (count >= 2) "Assign a channel to each side. Grip and taps will measure which mic hears the tap first."
                     else "Android returned one channel. Try Stereo, a different input, or another recording mode.")
             } else if (mode == Mode.TEST) {
-                status(if (saved?.legacy != null) "Testing previous calibration. Run Grip and taps to train the new detector."
-                    else "Testing trained paddles. Adjust your grip and tap each side. The PC receives no paddle input.")
+                status("Testing tap timing and motion. Adjust your grip and tap each side. The PC receives no paddle input.")
             }
+            if (saved != null) motion.start()
 
             val energy = DoubleArray(count)
             val edges = DoubleArray(count)
@@ -288,6 +269,8 @@ internal class AcousticPaddles(
                     check(read >= stride && read % stride == 0)
                     if (generation != current) return
                     val frames = read / stride
+                    input.frames = frames
+                    framesRead += frames
                     for (offset in 0 until read step stride) {
                         for (channel in 0 until stride) {
                             val index = input.channelStart + channel
@@ -328,12 +311,13 @@ internal class AcousticPaddles(
                 if (mode == Mode.SETUP && requestGrip) {
                     requestGrip = false
                     val pair = selectedMapping
-                    if (!pair.valid(count)) {
+                    if (dual || !pair.valid(count)) {
                         status("Assign two different active channels before calibrating.")
                         continue
                     }
                     calibration = pair
                     calibrationGains = gains
+                    motion.start()
                     detector = ImpactDetector()
                     trainer = TapTrainer(now)
                     stage(2)
@@ -341,12 +325,11 @@ internal class AcousticPaddles(
                 }
 
                 val mapping = saved?.mapping ?: calibration ?: continue
-                val a = energy[mapping.left]
-                val b = energy[mapping.right]
-                val edgeL = edges[mapping.left]
-                val edgeR = edges[mapping.right]
+                val input = active.single()
                 val muted = now < muteUntil
-                val impact = if (saved?.legacy == null) detector.accept(a, b, edgeL, edgeR, muted) else null
+                val impact = detector.accept(
+                    input.samples, input.frames, count, mapping.left, mapping.right, energy, edges, muted
+                )?.let { motion.enrich(it, input.recorder, framesRead - detector.framesAgo) }
 
                 if (mode == Mode.SETUP) {
                     val session = trainer ?: continue
@@ -354,6 +337,7 @@ internal class AcousticPaddles(
                     session.advance(now, impact)
                     if (generation != current) return
                     if (session.finished) {
+                        motion.stop()
                         session.result?.let { model ->
                             checkRoutes(active)
                             saveCalibration(routes, mapping, gains, model)
@@ -367,15 +351,28 @@ internal class AcousticPaddles(
                     continue
                 }
 
-                val side = saved?.legacy?.detect(a, b, edgeL + edgeR)
-                    ?: impact?.let { saved?.model?.predict(it) } ?: continue
+                if (impact == null) continue
+                val side = saved?.model?.predict(impact) ?: continue
                 if (now - lastTap < 165 || muted) continue
-                if (dual) checkRoutes(active)
                 lastTap = now
                 if (generation != current) break
-                if (mode == Mode.TEST) status(if (side == 0) "Left tap detected" else "Right tap detected") else tap(side)
+                if (mode == Mode.TEST) {
+                    val name = if (side == 0) "Left" else "Right"
+                    val leadMicros = (abs(impact.delay) * 1_000_000 / 48000).roundToInt()
+                    val cues = buildList {
+                        add(when {
+                            leadMicros == 0 -> "simultaneous arrival"
+                            impact.delay > 0 -> "left mic leads by ~$leadMicros µs"
+                            else -> "right mic leads by ~$leadMicros µs"
+                        })
+                        if (impact.acceleration != null) add("accelerometer")
+                        if (impact.rotation != null) add("gyro")
+                    }
+                    status("$name tap detected · ${cues.joinToString(" + ")}")
+                } else tap(side)
             }
         } finally {
+            motion.stop()
             for ((recorder) in captures.asReversed()) {
                 runCatching { if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop() }
                 recorder.release()

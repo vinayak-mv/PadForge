@@ -6,27 +6,35 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/** Measurements in dB from a short impact, with the selected channel gains already applied. */
+/** Delay in samples, transient shape in dB and optional motion around the onset. */
 internal data class Impact(
-    val balance: Double,
-    val edgeBalance: Double,
+    val delay: Double,
     val sharpness: Double,
     val decay: Double,
-    val level: Double
+    val acceleration: Double? = null,
+    val rotation: Double? = null
 )
 
-/** Collect the onset and two more 8 ms blocks. Keep no audio between blocks. */
+/** Collect the onset and two more 8 ms blocks. */
 internal class ImpactDetector {
+    private val timing = TapTiming()
+    var framesAgo = 0
+        private set
     private var floor = 30.0
     private var previous = 30.0
     private var remaining = 0
     private var leftSum = 0.0
     private var rightSum = 0.0
-    private var leftEdges = 0.0
-    private var rightEdges = 0.0
+    private var edgeSum = 0.0
     private var peak = 0.0
 
-    fun accept(left: Double, right: Double, edgeL: Double, edgeR: Double, muted: Boolean): Impact? {
+    fun accept(
+        pcm: ShortArray, frames: Int, stride: Int, channelL: Int, channelR: Int,
+        energy: DoubleArray, edges: DoubleArray, muted: Boolean
+    ): Impact? {
+        timing.append(pcm, frames, stride, channelL, channelR, remaining > 0)
+        val left = energy[channelL]
+        val right = energy[channelR]
         val total = left + right
         val rms = sqrt(total / 2)
         val before = previous
@@ -42,23 +50,19 @@ internal class ImpactDetector {
             remaining = 3
             leftSum = 0.0
             rightSum = 0.0
-            leftEdges = 0.0
-            rightEdges = 0.0
+            edgeSum = 0.0
             peak = 0.0
         }
         leftSum += left
         rightSum += right
-        leftEdges += edgeL
-        rightEdges += edgeR
+        edgeSum += edges[channelL] + edges[channelR]
         peak = max(peak, total)
         if (--remaining > 0) return null
-        val energy = leftSum + rightSum
-        val edges = leftEdges + rightEdges
-        if (min(leftSum, rightSum) < energy * .0001 || edges < energy * .004) return null
-        return Impact(
-            db(leftSum, rightSum), db(leftEdges, rightEdges), db(edges, energy),
-            db(peak, total).coerceAtMost(30.0), db(peak, 2.0 * 32768 * 32768)
-        )
+        val power = leftSum + rightSum
+        if (min(leftSum, rightSum) < power * .0001 || edgeSum < power * .004) return null
+        val arrival = timing.estimate() ?: return null
+        framesAgo = arrival.framesAgo
+        return Impact(arrival.delaySamples, db(edgeSum, power), db(peak, total).coerceAtMost(30.0))
     }
 
     private fun db(a: Double, b: Double) = 10 * log10((a + 1) / (b + 1))
@@ -70,23 +74,27 @@ internal class TapModel(
     private val right: List<Impact>,
     private val grip: List<Impact>
 ) {
-    fun predict(event: Impact): Int? = classify(event, left, right)
+    private fun medianDelay(examples: List<Impact>) = examples.map { it.delay }.sorted()[examples.size / 2]
+    private val separation = abs(medianDelay(left) - medianDelay(right))
+    private val delayScale = (separation / 3).coerceIn(.4, 3.0)
 
-    private fun classify(event: Impact, leftExamples: List<Impact>, rightExamples: List<Impact>): Int? {
-        val leftScore = score(event, leftExamples)
-        val rightScore = score(event, rightExamples)
+    fun predict(event: Impact): Int? {
+        // Only arrival timing chooses a side. Shape and motion can veto a poor match.
+        val leftScore = score(event, left, timingOnly = true)
+        val rightScore = score(event, right, timingOnly = true)
         val best = min(leftScore, rightScore)
-        // Reject unfamiliar impacts, ambiguous directions and events resembling a grip adjustment.
         if (best > 8 || best + .35 >= .75 * max(leftScore, rightScore)) return null
-        if (grip.any { distance(event, it) <= best * 1.25 + .4 }) return null
+        val matches = if (leftScore < rightScore) left else right
+        val jointScore = score(event, matches, timingOnly = false)
+        if (jointScore > 8 || grip.any { distance(event, it) <= jointScore * 1.25 + .4 }) return null
         return if (leftScore < rightScore) 0 else 1
     }
 
-    private fun score(event: Impact, examples: List<Impact>): Double {
+    private fun score(event: Impact, examples: List<Impact>, timingOnly: Boolean): Double {
         var nearest = Double.POSITIVE_INFINITY
         var second = Double.POSITIVE_INFINITY
         for (example in examples) {
-            val d = distance(event, example)
+            val d = if (timingOnly) timingDistance(event, example) else distance(event, example)
             if (d < nearest) {
                 second = nearest
                 nearest = d
@@ -100,40 +108,39 @@ internal class TapModel(
         val examples = if (side == 0) left else right
         val hits = examples.indices.count { index ->
             val others = examples.filterIndexed { i, _ -> i != index }
-            if (side == 0) classify(examples[index], others, right) == 0
-            else classify(examples[index], left, others) == 1
+            val heldOut = if (side == 0) TapModel(others, right, grip) else TapModel(left, others, grip)
+            heldOut.predict(examples[index]) == side
         }
         return hits.toDouble() / examples.size
     }
 
-    fun hasStereoSeparation(): Boolean {
-        fun separation(feature: (Impact) -> Double): Double =
-            abs(left.map(feature).sorted()[left.size / 2] - right.map(feature).sorted()[right.size / 2])
-        // Both sides can favor the same mic. Require a reproducible stereo difference.
-        return max(separation { it.balance }, separation { it.edgeBalance }) >= 1.5
-    }
+    fun hasStereoSeparation() = separation >= .5
 
-    // Weight stereo cues more heavily than changes in tap strength and timing.
+    private fun squared(value: Double) = value * value
+
+    private fun timingDistance(a: Impact, b: Impact) = squared((a.delay - b.delay) / delayScale)
+
     private fun distance(a: Impact, b: Impact): Double {
-        fun squared(value: Double) = value * value
-        return squared((a.balance - b.balance) / 2.5) +
-            squared((a.edgeBalance - b.edgeBalance) / 3) +
+        fun motion(x: Double?, y: Double?) = if (x == null || y == null) 0.0 else squared((x - y) / .75)
+        return timingDistance(a, b) +
             squared((a.sharpness - b.sharpness) / 5) +
             squared((a.decay - b.decay) / 12) +
-            squared((a.level - b.level) / 9)
+            motion(a.acceleration, b.acceleration) + motion(a.rotation, b.rotation)
     }
 
-    fun encode() = (left + right + grip).joinToString(";", prefix = "v2,${left.size},${right.size};") {
-        listOf(it.balance, it.edgeBalance, it.sharpness, it.decay, it.level).joinToString(",")
+    fun encode() = (left + right + grip).joinToString(";", prefix = "v3,${left.size},${right.size};") {
+        listOf(it.delay, it.sharpness, it.decay, it.acceleration, it.rotation).joinToString(",") { value ->
+            value?.toString() ?: "-"
+        }
     }
 
     companion object {
         const val MAX_TAPS_PER_SIDE = 24
         const val MAX_GRIPS = 32
-        private const val LEGACY_COUNT = 5
+        private const val MIN_TAPS = 5
 
         fun train(left: List<Impact>, right: List<Impact>, grip: List<Impact>): TapModel? {
-            if (left.size !in LEGACY_COUNT..MAX_TAPS_PER_SIDE || right.size !in LEGACY_COUNT..MAX_TAPS_PER_SIDE ||
+            if (left.size !in MIN_TAPS..MAX_TAPS_PER_SIDE || right.size !in MIN_TAPS..MAX_TAPS_PER_SIDE ||
                 grip.size > MAX_GRIPS) return null
             return TapModel(left.toList(), right.toList(), grip.toList()).takeIf {
                 it.hasStereoSeparation() && it.validationRate(0) >= .8 && it.validationRate(1) >= .8
@@ -141,23 +148,20 @@ internal class TapModel(
         }
 
         fun decode(encoded: String): TapModel? {
-            var leftCount = LEGACY_COUNT
-            var rightCount = LEGACY_COUNT
-            var rows = encoded.split(';')
-            if (encoded.startsWith("v2,")) {
-                val header = rows.first().split(',')
-                if (header.size != 3) return null
-                leftCount = header[1].toIntOrNull() ?: return null
-                rightCount = header[2].toIntOrNull() ?: return null
-                rows = rows.drop(1)
-            }
-            if (leftCount !in LEGACY_COUNT..MAX_TAPS_PER_SIDE || rightCount !in LEGACY_COUNT..MAX_TAPS_PER_SIDE) return null
+            val header = encoded.substringBefore(';').split(',')
+            if (header.size != 3 || header[0] != "v3") return null
+            val leftCount = header[1].toIntOrNull() ?: return null
+            val rightCount = header[2].toIntOrNull() ?: return null
+            if (leftCount !in MIN_TAPS..MAX_TAPS_PER_SIDE || rightCount !in MIN_TAPS..MAX_TAPS_PER_SIDE) return null
+            val rows = encoded.substringAfter(';').split(';')
             val tapCount = leftCount + rightCount
             if (rows.size !in tapCount..tapCount + MAX_GRIPS) return null
             val examples = rows.map { row ->
-                val values = row.split(',').map { it.toDoubleOrNull() ?: return null }
-                if (values.size != 5 || values.any { !it.isFinite() }) return null
-                Impact(values[0], values[1], values[2], values[3], values[4])
+                val values = row.split(',').map { if (it == "-") null else it.toDoubleOrNull() ?: return null }
+                if (values.size != 5 || values.any { it != null && !it.isFinite() }) return null
+                val delay = values[0] ?: return null
+                if (abs(delay) > TapTiming.MAX_DELAY) return null
+                Impact(delay, values[1] ?: return null, values[2] ?: return null, values[3], values[4])
             }
             return train(examples.take(leftCount), examples.subList(leftCount, tapCount), examples.drop(tapCount))
         }
