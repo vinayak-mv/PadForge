@@ -158,6 +158,7 @@ function library(){
     const type=category(l)
     if(filter!=='All'&&filter!==type)return
     const b=button('',()=>openMap(i))
+    b.dataset.layoutIndex=i
     b.classList.toggle('current',i===index)
     const name=document.createElement('b'),meta=document.createElement('small')
     name.textContent=l.name
@@ -165,9 +166,7 @@ function library(){
     if(mobile){
       const count=l.controls.length
       meta.textContent=orientation+' · '+count+(count===1?' control':' controls')
-      const indicator=glyph('Back')
-      indicator.classList.add('map-chevron')
-      b.append(keymapThumbnail(l),name,meta,indicator)
+      b.append(keymapThumbnail(l),name,meta)
       $('cards').append(b)
       return
     }
@@ -176,7 +175,7 @@ function library(){
     tile.append(glyph({Racing:'Steering',Gamepad:'Gamepad',Desktop:'Monitor',Hybrid:'Keyboard'}[type]))
     if(type==='Hybrid')tile.className='warm'
     const size=document.createElement('code')
-    meta.textContent=type+' · '+orientation
+    meta.textContent=orientation
     size.textContent=l.controls.length
     b.append(tile,name,meta,size)
     $('cards').append(b)
@@ -223,9 +222,10 @@ function shell(){
   syncPaddles()
   if(!mobile||(home&&view==='keymaps'))library()
 }
-$('back').onclick=()=>{
+$('back').onclick=event=>{
   filter='All'
   setView('keymaps')
+  if(event.detail===0)$('cards').querySelector('[data-layout-index="'+index+'"]')?.focus({preventScroll:true})
 }
 window.goBack=()=>{
   const modal=document.querySelector('dialog[open]')

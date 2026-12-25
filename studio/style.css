@@ -1,32 +1,34 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root,[data-theme=light]{
- color-scheme:light;--bg:#f5faf8;--paper:#fff;--soft:#f0f5f2;--key:#eaf0ed;--text:#171d1c;--muted:#435652;
- --primary:#00685f;--on:#fff;--tint:#c2ebe3;--secondary:#406962;--warm:#a14d30;--line:#d6e2df;
+ color-scheme:light;--bg:#f5f7f6;--paper:#fff;--soft:#eef2f0;--key:#e7eeea;--text:#18221f;--muted:#4b5c55;
+ --primary:#00685f;--on:#fff;--tint:#dcefe9;--secondary:#375f57;--warm:#a14d30;--line:#d5dfda;
  --ledge:#cedad6;--danger:#ffdad6;--red:#a42b21
 }
 [data-theme=dark],[data-theme=oled]{
- color-scheme:dark;--bg:#0f1413;--paper:#1b2321;--soft:#222e2b;--key:#2b3835;--text:#edf6f2;--muted:#b2c8c2;
- --primary:#6bd8cb;--on:#003732;--tint:#274d48;--secondary:#a6cfc8;--warm:#ffb59a;--line:#374744;
+ color-scheme:dark;--bg:#111614;--paper:#191f1d;--soft:#212926;--key:#2a3430;--text:#edf4ef;--muted:#aabbb2;
+ --primary:#82cdbd;--on:#092b25;--tint:#233d35;--secondary:#aacbbf;--warm:#ffb59a;--line:#38453f;
  --ledge:#09100e;--danger:#511e1a;--red:#ffb4ab
 }
 [data-theme=oled]{--bg:#000;--paper:#080909;--soft:#0e1010;--key:#121515;--text:#c1cdca;--muted:#95a49f;--line:#26312e;--primary:#78baa9;--tint:#132c25;--ledge:#1a2220}
-:root{font:14px/1.4 "Segoe UI",Roboto,system-ui,sans-serif;background:var(--bg);color:var(--text);overscroll-behavior:none}
+:root{--radius-control:8px;--radius-panel:12px;font:14px/1.4 "Instrument Sans","Segoe UI",Roboto,system-ui,sans-serif;background:var(--bg);color:var(--text);overscroll-behavior:none}
 body{margin:0}
 h1,p{margin:0}
-h1{font-size:18px;line-height:1.25;letter-spacing:-.45px}
+h1,h2{line-height:1.25;letter-spacing:-.025em}
+h1{font-size:19px}
+h2{margin:0;font-size:16px}
 p{color:var(--muted);line-height:1.6}
 strong{font-size:17px;letter-spacing:-.45px;font-weight:650}
 small,code,output{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 code,output,#tagline,.detail small{font-family:Consolas,monospace}
 svg{width:19px;height:19px;flex:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
-button,select,input{border:0;color:var(--text);background:var(--key);font:inherit;min-width:0;max-width:100%;padding:0 14px;border-radius:30px;min-height:36px}
+button,select,input{border:0;color:var(--text);background:var(--key);font:inherit;min-width:0;max-width:100%;padding:0 12px;border-radius:var(--radius-control);min-height:36px}
 button,select{font-weight:560;cursor:pointer;touch-action:manipulation}
 button,i,.row,header,.brand,form,#toolbar,footer,.tabs,.detail,label{display:flex;align-items:center;gap:9px}
 button,i{justify-content:center}
 button{transition:transform .12s ease-out,background-color .15s ease-out}
 button:active{transform:scale(.965)}
 button:disabled{opacity:.6}
-@media(hover:hover){button:hover{box-shadow:inset 0 0 0 1.5px var(--primary)}}
+@media(hover:hover){button:not(:disabled):hover{box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 32%,transparent)}}
 :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 .primary,.active,.brand i,button[aria-pressed=true]{background:var(--primary);color:var(--on)}
 header{padding:12px 24px;background:var(--paper);border-bottom:1px solid var(--line);gap:14px}
@@ -37,14 +39,14 @@ header{padding:12px 24px;background:var(--paper);border-bottom:1px solid var(--l
 #settings,#back{padding:0;width:38px;height:38px;flex:none}
 #workspace{max-width:1650px;display:grid}
 nav{display:grid;gap:16px;min-width:0}
-article,aside,.surface,dialog{background:var(--paper);border-radius:22px;padding:16px;min-width:0}
+article,aside,.surface,dialog{background:var(--paper);border-radius:var(--radius-panel);padding:16px;min-width:0}
 .row,form,label{justify-content:space-between}
-.row button:not(.primary),.chip{border-radius:24px;padding:0 12px;background:var(--tint);color:var(--secondary);min-height:29px;font-size:13px}
+.row button:not(.primary),.chip{border-radius:var(--radius-control);padding:0 10px;background:var(--soft);color:var(--secondary);min-height:32px;font-size:13px}
 .chip{display:flex;align-items:center;font-size:12px}
 #receiverBadge{white-space:nowrap}
 #receiverBadge::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.55}
 #receiverBadge.connected::before{opacity:1}
-.detail{padding:12px;background:var(--soft);border-radius:16px;margin:12px 0}
+.detail{padding:12px;background:var(--soft);border-radius:var(--radius-control);margin:12px 0}
 .detail i{color:var(--primary);background:var(--paper);border-radius:12px}
 .detail b,.detail small{display:block;overflow-wrap:anywhere}
 .detail b{font-weight:600}
@@ -81,8 +83,10 @@ article,aside,.surface,dialog{background:var(--paper);border-radius:22px;padding
 #loadFile{width:100%;flex:none;color:var(--primary);background:var(--soft)}
 #toolbar{margin-bottom:16px;gap:6px}
 #preset{flex:1;font-size:19px;font-weight:660;letter-spacing:-.6px;background:transparent;padding:0 4px;border-radius:8px}
-.tabs{border-radius:40px;background:var(--key);padding:3px;gap:0}
+.tabs{border-radius:var(--radius-control);background:var(--soft);padding:3px;gap:2px}
 .tabs button{font-size:13px;min-height:30px}
+.tabs button:not(.active):not([aria-pressed=true]){background:transparent;color:var(--muted)}
+.tabs button[aria-pressed=true]{color:var(--text);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}
 #back,#connect,#filters{display:none}
 main{position:relative;touch-action:none;user-select:none;background:var(--bg);overflow:hidden;border-radius:28px;aspect-ratio:2.15;box-shadow:inset 0 0 0 1px var(--line);container-type:inline-size}
 section{position:absolute;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5%;background:var(--paper);box-shadow:0 3px var(--ledge);border-radius:2.3cqw;font-size:clamp(10px,1.65cqw,19px);font-weight:610;overflow:hidden;transition:box-shadow .09s,transform .09s}
@@ -103,34 +107,45 @@ section.face{border-radius:50%;font-size:2cqw}
 .Stick span{font-size:1.35cqw;position:absolute;bottom:6%;color:var(--muted)}
 .Stick b{color:inherit;font-weight:bold}
 .Wheel{background:none;box-shadow:none}
-.Wheel svg{height:68%;stroke-width:1.4}
-.Pedal{background:repeating-linear-gradient(0deg,var(--paper) 0 9px,var(--soft) 9px 12px)}
+.Wheel svg{height:min(68%,152px);stroke-width:1.4}
+.Pedal{background:var(--paper)}
+.Pedal::before{
+ content:'';
+ position:absolute;
+ top:12%;
+ right:12%;
+ bottom:12%;
+ width:4px;
+ background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 12%)
+}
 .Pedal svg{height:15%}
-footer{border-radius:20px;background:var(--soft);margin-top:16px;padding:7px 12px}
+footer{border-radius:var(--radius-control);background:var(--soft);margin-top:12px;padding:7px 12px}
 #mode{display:flex;align-items:center;gap:6px}
 #mode:before{content:'';background:var(--secondary);width:8px;height:8px;border-radius:50%}
 .playing #mode:before{background:#059669}
 output{margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--primary)}
 #editor p{margin-top:12px}
+#editor #selectedControl{margin:10px 0 8px;color:var(--text);font-size:16px;font-weight:600;overflow-wrap:anywhere}
 #fields{font-size:13px;color:var(--muted)}
 label{margin:12px 0;color:var(--muted)}
-label input,label select{width:62%;border:1px solid var(--line);background:var(--soft);border-radius:14px;padding:0 8px}
+label input,label select{width:62%;border:1px solid var(--line);background:var(--paper);border-radius:var(--radius-control);padding:0 8px}
 input{accent-color:var(--primary)}
 input[type=checkbox]{width:20px}
 input[type=color]{padding:5px}
 #iconGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:8px 0}
 #iconGrid button{border-radius:12px;padding:0}
 #fields .row button{flex:1;min-height:36px}
-#fields #remove{background:var(--danger);color:var(--red)}
+#fields #remove{border:1px solid var(--line);background:var(--paper);color:var(--red)}
 dialog{width:min(420px,94vw);border:0;color:var(--text);padding:22px;max-height:92dvh}
 dialog::backdrop{background:#05171565}
 dialog .row,dialog p,dialog form{margin:10px 0}
 dialog .row button,#live{width:100%;min-height:42px}
-#swatches{display:grid;gap:10px;margin:18px 0}
-#swatches button{background:var(--bg);color:var(--text);border:1px solid var(--line);padding:16px;justify-content:flex-start;border-radius:16px}
-#swatches button[aria-pressed=true]{outline:2px solid var(--primary);outline-offset:-2px}
+#swatches{--choice-paper:var(--paper);--choice-text:var(--text);--choice-line:var(--line);--choice-accent:var(--primary);display:grid;margin:12px 0}
+#swatches button{background:var(--choice-paper);color:var(--choice-text);border-bottom:1px solid var(--choice-line);padding:10px 6px;justify-content:flex-start;border-radius:0;min-height:48px}
+#swatches button:last-child{border-bottom:0}
+#swatches button[aria-pressed=true]{outline-color:var(--choice-accent)}
 .themeColors{display:block;flex:none;width:39px;height:25px;border:1px solid var(--line);border-radius:7px;background:linear-gradient(90deg,var(--paper) 50%,var(--tint) 50% 75%,var(--primary) 75%)}
-#swatches [aria-pressed=true]:after{content:'✓';margin-left:auto}
+#swatches [aria-pressed=true]:after{content:'✓';margin-left:auto;color:var(--choice-accent)}
 
 #tabs{display:flex;gap:6px;padding:7px 24px;border-bottom:1px solid var(--line);background:var(--paper)}
 #tabs button{min-height:38px;background:transparent;color:var(--muted)}
@@ -199,22 +214,22 @@ body:not(.mobile) .preference-group h2{display:none}
 .mobile #keymapPanel{background:none;padding:0}
 .mobile h1{font-size:22px;letter-spacing:-.6px}
 .mobile .keymap-heading{gap:6px;margin-bottom:12px}
-.mobile .keymap-heading h1{white-space:nowrap}
+.mobile .keymap-heading h1{font-size:25px;white-space:nowrap}
 .mobile #keymapActions button{width:auto;min-height:42px;border-radius:12px;padding:0 10px;gap:5px;font-size:13px}
 .mobile #keymapActions #create{background:var(--primary);color:var(--on)}
 .mobile #keymapActions #loadFile{background:transparent;border:1px solid var(--line);color:var(--primary)}
 .mobile #filters{display:flex;gap:5px;overflow-x:auto;padding:2px 2px 12px;flex:none;scrollbar-width:none}
-.mobile #filters button{flex:none;min-height:34px;padding:0 9px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);font-size:12px}
-.mobile #filters button[aria-pressed=true]{background:var(--tint);border-color:var(--primary);color:var(--text);font-weight:650}
+.mobile #filters button{flex:none;min-height:34px;padding:0 9px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:13px}
+.mobile #filters button[aria-pressed=true]{background:var(--tint);color:var(--text);font-weight:650}
 .mobile #cards{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:10px;margin:0;padding:1px}
 .mobile #cards button{
- background:var(--paper);border:1px solid var(--line);border-radius:15px;
- grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;
- justify-content:stretch;align-items:start;gap:3px 4px;padding:8px
+ background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-panel);
+ grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;
+ justify-content:stretch;align-items:start;gap:3px;padding:9px
 }
 .mobile #cards button:focus-visible{outline-offset:-2px}
 .mobile #cards b{grid-column:1;grid-row:2;font-size:16px;letter-spacing:-.25px;line-height:1.2}
-.mobile #cards small{grid-column:1;grid-row:3;font-size:11px;line-height:1.3}
+.mobile #cards small{grid-column:1;grid-row:3;font-size:12px;line-height:1.3}
 .map-thumbnail{
  --map-stroke:color-mix(in srgb,var(--muted) 62%,var(--line));
  --map-fill:color-mix(in srgb,var(--map-stroke) 10%,transparent);
@@ -270,7 +285,6 @@ body:not(.mobile) .preference-group h2{display:none}
 .map-key[data-kind="Wheel"]{display:grid;place-items:center;border:0;background:none}
 .map-key[data-kind="Wheel"] svg{display:block;width:100%;height:100%;max-height:100%;color:var(--map-stroke);stroke-width:1.25}
 .map-key[data-kind="Touchpad"]{border-style:dashed}
-.map-chevron{grid-column:2;grid-row:2/4;align-self:center;width:14px;height:14px;color:var(--muted);transform:rotate(180deg)}
 @media(max-width:350px){
  .mobile #filters{gap:4px}
  .mobile #filters button{padding-inline:6px}
@@ -297,7 +311,7 @@ body:not(.mobile) .preference-group h2{display:none}
 .mobile.portrait:not(.home) #preset{display:none}
 .mobile.portrait #toolbar{justify-content:space-between}
 .mobile #preferences{padding:0;overflow-y:auto;min-height:0;background:transparent;overscroll-behavior:contain}
-.mobile .preference-group{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px}
+.mobile .preference-group{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-panel);padding:14px}
 .mobile .preference-group+.preference-group{margin-top:12px}
 .mobile .preference-group h2{margin:0 0 8px;scroll-margin-top:12px}
 .mobile .preference-group #swatches{margin:0}
@@ -365,7 +379,7 @@ body:not(.mobile) #tabs{
  padding:14px 10px 12px;
  border:0;
  border-right:1px solid var(--line);
- background:var(--paper)
+ background:var(--soft)
 }
 body:not(.mobile) #tabs button{
  justify-content:flex-start;
@@ -377,7 +391,7 @@ body:not(.mobile) #tabs button{
 body:not(.mobile) #tabs button[aria-pressed=true]{
  color:var(--primary);
  background:var(--tint);
- box-shadow:inset 3px 0 var(--primary)
+ font-weight:650
 }
 body:not(.mobile) #receiverBadge{
  display:flex;
@@ -395,9 +409,9 @@ body:not(.mobile) #mainArea{display:flex;flex-direction:column;min-width:0;min-h
  justify-content:space-between;
  align-items:center;
  gap:12px;
- padding:16px 22px 14px;
+ padding:12px 20px;
  border-bottom:1px solid var(--line);
- min-height:63px
+ min-height:56px
 }
 #pageTitle{font-size:24px;letter-spacing:-.7px}
 body:not(.mobile) #sendFile{
@@ -410,7 +424,9 @@ body:not(.mobile) #sendFile{
 body:not(.mobile) #workspace{padding:16px 18px;gap:12px}
 body:not(.mobile)[data-view=keymaps] #workspace{
  grid-template-columns:clamp(156px,17vw,205px) minmax(0,1fr) clamp(186px,20vw,252px);
- align-items:stretch
+ align-items:stretch;
+ gap:0;
+ padding:0
 }
 body:not(.mobile)[data-view=connection] #workspace,body:not(.mobile)[data-view=settings] #workspace{
  grid-template-columns:minmax(0,540px);
@@ -426,24 +442,32 @@ body:not(.mobile) #workspace :is(article,aside,.surface){
  border-radius:13px;
  padding:14px;
 }
+body:not(.mobile)[data-view=keymaps] #workspace :is(#keymapPanel,#editor,.surface){
+ border:0;
+ border-radius:0;
+ padding:14px 16px
+}
+body:not(.mobile)[data-view=keymaps] #workspace #keymapPanel{border-right:1px solid var(--line)}
+body:not(.mobile)[data-view=keymaps] #workspace #editor{border-left:1px solid var(--line)}
 body:not(.mobile) .surface{min-width:0}
 body:not(.mobile) .canvas-frame{
- display:grid;
- place-items:center;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
  min-height:0;
  flex:1;
- border-radius:12px;
- background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/20px 20px,var(--bg);
  container-type:size
 }
-body:not(.mobile) .canvas-frame #pad{width:min(100%,215cqh);flex:none}
-body.portrait:not(.mobile) .canvas-frame #pad{width:min(100%,50cqh)}
-body:not(.mobile) #pad.edit{box-shadow:inset 0 0 0 1px var(--line);border-radius:12px}
+body:not(.mobile) .canvas-frame :is(#pad,footer){width:min(100%,calc(max(0px,100cqh - 48px)*2.15))}
+body.portrait:not(.mobile) .canvas-frame :is(#pad,footer){width:min(100%,calc(max(0px,100cqh - 48px)*0.5))}
+body:not(.mobile) .canvas-frame #pad{flex:none;border-radius:var(--radius-panel)}
+body:not(.mobile) #pad.edit{box-shadow:inset 0 0 0 1px var(--line);border-radius:var(--radius-panel);background-color:var(--soft)}
 body:not(.mobile) #editor label{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;gap:5px}
 body:not(.mobile) #editor label :is(input:not([type=checkbox]),select){width:100%}
 body:not(.mobile) #editor .tabs{margin-bottom:12px}
 body:not(.mobile) #add{border-radius:8px;white-space:nowrap;padding-inline:8px;font-size:12px}
-body:not(.mobile) #cards button{border-radius:10px}
+body:not(.mobile) #cards button{border-radius:var(--radius-control);background:transparent}
+body:not(.mobile) #cards button.current{background:var(--tint)}
 body:not(.mobile) #loadFile{border-radius:8px}
 @media(max-width:1080px){
  body:not(.mobile){--sidebar-width:58px}
@@ -462,6 +486,7 @@ body:not(.mobile) #loadFile{border-radius:8px}
   grid-template-columns:minmax(0,1fr) auto;
   gap:6px 10px
  }
+ body:not(.mobile)[data-view=keymaps] #workspace #keymapPanel{border-right:0;border-bottom:1px solid var(--line)}
  body:not(.mobile)[data-view=keymaps] #cards{
   grid-column:1/-1;
   grid-row:2;

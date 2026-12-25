@@ -119,6 +119,7 @@ function choose(i){
   $('fields').hidden=!c||!editing
   Array.from(pad.children).forEach((el,j)=>el.classList.toggle('chosen',editing&&i===j))
   if(!c)return
+  $('selectedControl').textContent=c.label||c.kind
   for(const b of $('iconGrid').children)b.setAttribute('aria-pressed',String(b.title===c.icon))
   $('yField').hidden=!['Stick','Touchpad'].includes(c.kind)
   $('bindingField').hidden=c.kind==='D-pad'

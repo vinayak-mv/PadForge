@@ -111,6 +111,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
             let asset: (&str, &[u8]) = match request.uri().path() {
                 "/" => ("text/html", include_bytes!("../studio/index.html")),
                 "/style.css" => ("text/css", include_bytes!("../studio/style.css")),
+                "/font.css" => ("text/css", include_bytes!("../studio/font.css")),
                 "/engine.js" => ("text/javascript", include_bytes!("../studio/engine.js")),
                 "/app.js" => ("text/javascript", include_bytes!("../studio/app.js")),
                 "/library.js" => ("text/javascript", include_bytes!("../studio/library.js")),

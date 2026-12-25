@@ -3,8 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5faf8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'">
 <title>PadForge Studio</title>
+<link rel="stylesheet" href="font.css">
 <link rel="stylesheet" href="style.css">
 <body>
 <header id="bar">
@@ -50,7 +51,7 @@
    </ol>
   </article>
   <article id="inputTester" hidden>
-   <div class="row"><strong>Received input</strong><button id="outputMode">Pause output</button></div>
+   <div class="row"><h2>Received input</h2><button id="outputMode">Pause output</button></div>
    <p id="xboxStatus"></p>
    <div id="receivedAxes"></div>
    <output id="receivedKeys">Neutral</output>
@@ -73,13 +74,16 @@
    <button id="settings" aria-label="Keymap settings" data-icon="Tune"></button>
    <button id="connect" class="primary">Play</button>
   </div>
-  <div class="canvas-frame"><main id="pad" aria-label="Controller"></main></div>
-  <footer><small id="mode">Simulation</small><output id="monitor">Neutral</output><button id="center">Center gyro</button></footer>
+  <div class="canvas-frame">
+   <main id="pad" aria-label="Controller"></main>
+   <footer><small id="mode">Simulation</small><output id="monitor">Neutral</output><button id="center">Center gyro</button></footer>
+  </div>
  </div>
  <aside id="editor">
- <div class="row"><strong>Inspector</strong><button id="add">＋ Add key</button></div>
+ <div class="row"><h2>Inspector</h2><button id="add" data-icon="Plus">Add control</button></div>
  <p id="empty">Select Edit to change the controls.</p>
  <div id="fields">
+ <p id="selectedControl"></p>
  <div class="tabs" aria-label="Inspector"><button data-inspector="binding">Binding</button><button data-inspector="appearance">Appearance</button></div>
  <div data-inspector-panel="binding">
  <label>Type<select id="kind"></select></label>
