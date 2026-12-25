@@ -189,11 +189,9 @@ body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2)
 .mobile{padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left))}
 .mobile button,.mobile select,.mobile input{min-height:38px}
 .mobile input,.mobile select{font-size:16px}
-.mobile .desktop,.mobile #appearance,.mobile:not(.home) header,.mobile:not(.home) #tabs,.mobile.home[data-view=keymaps] .surface,.mobile.home #editor,.mobile:not(.editing) #editor{display:none}
+.mobile #bar,.mobile:not(.home) #tabs,.mobile.home[data-view=keymaps] .surface,.mobile.home #editor,.mobile:not(.editing) #editor{display:none}
 .mobile:not(.home)[data-view=keymaps] #keymapPanel{display:none}
 .mobile.home{width:100%;max-width:480px;margin:auto;padding-bottom:0;padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right))}
-.mobile header{background:none;border:none;padding:16px 0 12px}
-.mobile #tagline{font:13px system-ui}
 .mobile #tabs{
  margin-inline:calc(0px - max(18px,env(safe-area-inset-left))) calc(0px - max(18px,env(safe-area-inset-right)));
  padding:6px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
@@ -205,7 +203,7 @@ body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2)
 .mobile #tabs button svg{width:46px;height:25px;padding:4px 14px;border-radius:18px}
 .mobile #tabs button[aria-pressed=true]{background:transparent;color:var(--primary);font-weight:700}
 .mobile #tabs button[aria-pressed=true] svg{background:var(--tint)}
-.mobile.home #workspace{padding:8px 0 14px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.mobile.home #workspace{padding:16px 0 14px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
 .mobile.home[data-view=connection] #workspace{overflow-y:auto}
 .mobile #connectionPanel{padding:16px}
 .mobile[data-view=connection] #pairGuide{display:block;padding:14px 16px;background:var(--soft);border:1px solid var(--line)}
