@@ -46,6 +46,16 @@ article,aside,.surface,dialog{background:var(--paper);border-radius:22px;padding
 .detail b{font-weight:600}
 .detail small{font-size:11px;margin-top:4px}
 #pairHost,#loadFile{flex:1}
+#scan,#share{width:100%;margin-top:8px}
+#delivery:not(:empty),#xboxStatus{margin-top:10px;overflow-wrap:anywhere}
+#receivedAxes label{margin:5px 0}
+#receivedAxes meter{width:65%;height:11px}
+#receivedKeys{white-space:normal}
+#qrImage{text-align:center}
+#qrImage img{width:min(240px,100%);height:auto;image-rendering:pixelated}
+#acoustic{margin:12px 0;border:1px solid var(--line);border-radius:14px}
+#paddleStatus:not(:empty){margin-top:8px}
+.Touchpad{background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/14px 14px,var(--soft);border:1px solid var(--line)}
 #count{font:13px monospace;color:var(--muted)}
 #cards{display:grid;gap:6px;margin:12px 0}
 #cards button{background:var(--soft);border-radius:18px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;padding:12px;gap:1px 9px}

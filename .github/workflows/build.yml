@@ -36,6 +36,11 @@ jobs:
         run: cmake -S target/vigem-src -B target/vigem-build -A x64 -DViGEmClient_DLL=ON -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON
       - name: Build ViGEmClient.dll
         run: cmake --build target/vigem-build --config Release --target ViGEmClientShared
+      - name: Prepare the offline QR generator
+        shell: pwsh
+        run: |
+          npm install --prefix target/qr --ignore-scripts --no-audit --no-fund qrcode-generator@1.4.4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: cargo test --locked
       - run: cargo build --release --locked
       - name: Package and validate the Xbox client
@@ -43,6 +48,8 @@ jobs:
         run: |
           Copy-Item target/vigem-build/Release/ViGEmClient.dll target/release/
           Copy-Item target/vigem-src/LICENSE target/release/ViGEmClient-LICENSE.txt
+          Copy-Item target/qr/node_modules/qrcode-generator/qrcode.js target/release/
+          Invoke-WebRequest https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/master/LICENSE -OutFile target/release/qrcode-LICENSE.txt
           $dll = [System.Runtime.InteropServices.NativeLibrary]::Load((Resolve-Path target/release/ViGEmClient.dll).Path)
           try {
             foreach ($name in 'vigem_alloc','vigem_connect','vigem_target_x360_alloc','vigem_target_add','vigem_target_x360_update','vigem_target_x360_register_notification') {
@@ -58,6 +65,8 @@ jobs:
             target/release/padforge.exe
             target/release/ViGEmClient.dll
             target/release/ViGEmClient-LICENSE.txt
+            target/release/qrcode.js
+            target/release/qrcode-LICENSE.txt
             studio/
             README.md
   android:

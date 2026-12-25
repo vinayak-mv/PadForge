@@ -44,7 +44,10 @@ for(const icon of Object.keys(icons).filter(k=>!['Logo','Tune','Import','Export'
 }
 function category(l){
   if(l.controls.some(c=>c.kind==='Wheel'))return 'Racing'
-  const bindings=l.controls.flatMap(c=>c.kind==='Stick'?[c.bind,c.secondary]:[c.bind])
+  const bindings=l.controls.flatMap(c=>{
+    if(c.kind==='D-pad')return c.directions||directions
+    return [c.bind,...(c.extra||[]),...(['Stick','Touchpad'].includes(c.kind)?[c.secondary]:[])]
+  })
   const desktop=bindings.filter(k=>Engine.targets.indexOf(k)>=Engine.targets.indexOf('Mouse X')).length
   return desktop===bindings.length?'Desktop':desktop?'Hybrid':'Gamepad'
 }
@@ -82,6 +85,14 @@ function openMap(i){
   render()
 }
 let lastOrientation=''
+let listening=false
+function syncPaddles(){
+  const enable=!home&&!editing&&layout().paddles&&!document.hidden&&!$('options').open
+  if(enable!==listening){
+    listening=enable
+    phone?.listenPaddles?.(enable)
+  }
+}
 function shell(){
   document.body.classList.toggle('home',home)
   document.body.classList.toggle('editing',editing)
@@ -89,6 +100,7 @@ function shell(){
   const orientation=home?'portrait':layout().orientation
   document.body.classList.toggle('portrait',orientation==='portrait')
   phone?.keepAwake(!home)
+  phone?.allowRumble?.(!home&&live&&layout().rumble)
   if(phone&&lastOrientation!==orientation){
     lastOrientation=orientation
     center=NaN
@@ -97,6 +109,7 @@ function shell(){
   $('empty').hidden=editing&&controls().length>0
   $('empty').textContent=editing?'Add a key to begin.':'Switch to Edit to change controls.'
   $('add').hidden=!editing
+  syncPaddles()
   if(home||!mobile)library()
 }
 $('back').onclick=()=>{
@@ -124,11 +137,11 @@ function cancelCheck(){
   if(!checking)return
   clearInterval(checking)
   checking=0
-  phone.stop()
   $('pairHost').disabled=false
 }
 function forget(message='Offline'){
   cancelCheck()
+  if(host)phone?.stop()
   host=null
   $('secret').value=''
   $('hostState').textContent=message
@@ -141,7 +154,38 @@ if(mobile){
   forget()
   $('host').value=localStorage.getItem('padforge.ip')||''
   $('forget').onclick=()=>{forget();$('host').value='';localStorage.removeItem('padforge.ip')}
+  $('scan').hidden=!phone?.scan
+  $('scan').onclick=()=>phone.scan()
+  $('calibratePaddles').hidden=!phone?.calibratePaddles
+  $('calibratePaddles').onclick=()=>phone.calibratePaddles()
+  $('options').addEventListener('close',()=>{
+    phone?.listenPaddles?.(false)
+    listening=false
+    syncPaddles()
+  })
 }else $('tagline').textContent='Keymap studio · UDP 47982'
+window.paddleStatus=message=>{$('paddleStatus').textContent=message}
+window.scanResult=value=>{
+  const match=/^padforge:(\d{1,3}(?:\.\d{1,3}){3}):([a-f0-9]{32})$/i.exec(value)
+  if(!match)return forget('Invalid pairing code')
+  if(match[1].split('.').some(part=>Number(part)>255))return forget('Invalid PC address')
+  $('host').value=match[1]
+  if($('pair').open)$('pair').close()
+  checkHost(match[1],match[2])
+}
+window.linkSuspended=()=>{
+  forget()
+  window.disarm()
+  syncPaddles()
+}
+window.keymapReceived=(revision,json)=>{
+  const accepted=receiveLayout(json)
+  $('hostText').textContent=accepted?'New keymap received':'Invalid keymap received'
+  phone.finishTransfer(String(revision),accepted)
+}
+setInterval(()=>{
+  if(phone?.poll&&host&&!checking&&home&&!document.hidden)phone.poll()
+},120)
 function checkHost(ip,key){
   if(!phone)return forget('Android only')
   forget('Checking…')
@@ -158,7 +202,10 @@ function checkHost(ip,key){
 }
 window.linkStatus=message=>{
   if(live){$('mode').textContent=message;return}
-  if(!checking)return
+  if(!checking){
+    if(host&&home)$('hostState').textContent=message==='No reply'?'Offline':'Verified'
+    return
+  }
   if(message==='No reply')return
   if(!['Xbox connected','Keyboard + mouse'].includes(message))return forget(message)
   cancelCheck()
@@ -177,7 +224,6 @@ $('connect').onclick=()=>{
   }
   editing=false;live=true
   center=Number(phone.tilt())
-  phone.connect(host.ip,host.key)
   render()
 }
 render()

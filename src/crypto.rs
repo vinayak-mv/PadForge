@@ -4,7 +4,7 @@ use windows_sys::Win32::Security::Cryptography::*;
 pub struct Session(BCRYPT_KEY_HANDLE);
 
 impl Session {
-    pub fn new() -> Self {
+    pub fn new() -> (Self, String) {
         let mut secret = [0u8; 16];
         let mut alg = null_mut();
         let mut key = null_mut();
@@ -39,12 +39,10 @@ impl Session {
             );
             BCryptCloseAlgorithmProvider(alg, 0);
         }
-        print!("Session key   ");
-        for b in secret {
-            print!("{b:02x}");
-        }
-        println!();
-        Self(key)
+        (
+            Self(key),
+            secret.iter().map(|b| format!("{b:02x}")).collect(),
+        )
     }
 
     // Wire order is nonce, ciphertext, 128-bit GCM tag, matching Android Cipher.
@@ -94,7 +92,7 @@ impl Drop for Session {
 
 #[test]
 fn rejects_tampering() {
-    let session = Session::new();
+    let (session, _) = Session::new();
     let mut frame = [42; 51];
     assert!(session.crypt(true, &mut frame));
     let mut bad = frame;

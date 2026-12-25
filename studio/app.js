@@ -25,7 +25,10 @@ const icons={
   Plus:'M4 12h16M12 4v16',Minus:'M4 12h16',
   Camera:'M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0'
 }
-const kinds=['Button','Toggle','Pedal','Slider','Wheel','Stick']
+const kinds=['Button','Toggle','Pedal','Slider','Wheel','Stick','D-pad','Touchpad']
+const directionFields=['up','down','left','right']
+const directions=['Up','Down','Left','Right']
+const extras={gyroDead:2,gyroCurve:1,gyroSmooth:25,rumble:true,paddles:false,paddleLeft:'LB',paddleRight:'RB'}
 function control(kind,label,bind,x,y,w,h,icon='None',color=lime,secondary='LY'){
   return {kind,label,bind,x,y,w,h,icon,color,secondary}
 }
@@ -56,7 +59,7 @@ const defaults=[
     ...['Y','X','A','B'].map((v,i)=>control('Button',v,v,[71,65,71,77][i],[33,51,69,51][i],6,16,'None',i===3?coral:lime))
   ]],
   ['Desktop',[
-    control('Stick','CURSOR','Mouse X',6,15,32,69,'None',lime,'Mouse Y'),
+    control('Touchpad','Cursor','Mouse X',6,15,32,69,'None',lime,'Mouse Y'),
     control('Button','LEFT','Click',45,15,23,43),
     control('Button','RIGHT','Right click',71,15,23,43,'None',ice),
     control('Button','SPACE','Space',45,63,49,21)
@@ -65,11 +68,18 @@ const defaults=[
 const clone=obj=>JSON.parse(JSON.stringify(obj))
 let layouts=clone(defaults)
 try {layouts=JSON.parse(localStorage.getItem('padforge.v1'))||layouts} catch {}
-for(const l of layouts)l.orientation=l.orientation==='portrait'?'portrait':'landscape'
+for(const l of layouts)normalizeLayout(l)
+function normalizeLayout(l){
+  l.orientation=l.orientation==='portrait'?'portrait':'landscape'
+  for(const [key,value] of Object.entries(extras))l[key]??=value
+  return l
+}
 let index=0, selected=0, editing=!phone&&!location.search.includes('mobile'), live=false, center=0, dirty=true
 let dim,black,previous='',lastSent=0
 const held=new Map()
 const layout=()=>layouts[index], controls=()=>layout().controls
+let lastGyro=0, gyroTime=0
+const paddleUntil=[0,0]
 function persist(){
   localStorage.setItem('padforge.v1',JSON.stringify(layouts,(k,v)=>k==='value'?undefined:v))
 }
@@ -78,13 +88,17 @@ function options(id,values){
 }
 options('kind',kinds)
 options('icon',Object.keys(icons))
-for(const key of ['bind','secondary']) options(key,Engine.targets)
+for(const key of ['bind','secondary','paddleLeft','paddleRight',...directionFields])options(key,Engine.targets)
+options('extra',['',...Engine.targets])
+$('extra').options[0].textContent='None'
 function wake(){
   clearTimeout(dim);clearTimeout(black)
   document.body.classList.remove('dim','black')
 }
 function reset(){
   held.clear()
+  paddleUntil.fill(0)
+  lastGyro=0;gyroTime=0
   wake()
   for(const c of controls()) delete c.value
   dirty=true
@@ -100,7 +114,17 @@ function choose(i){
   Array.from(pad.children).forEach((el,j)=>el.classList.toggle('chosen',editing&&i===j))
   if(!c)return
   for(const b of $('iconGrid').children)b.setAttribute('aria-pressed',String(b.title===c.icon))
-  $('yField').hidden=c.kind!=='Stick'
+  $('yField').hidden=!['Stick','Touchpad'].includes(c.kind)
+  $('bindingField').hidden=c.kind==='D-pad'
+  $('extraField').hidden=c.kind==='D-pad'
+  $('extra').value=c.extra?.[0]||''
+  for(const [i,id] of directionFields.entries()){
+    $(id).parentElement.hidden=c.kind!=='D-pad'
+    $(id).value=c.directions?.[i]||directions[i]
+  }
+  $('deadField').hidden=$('curveField').hidden=!['Stick','Pedal','Slider'].includes(c.kind)
+  $('dead').value=c.dead??0
+  $('curve').value=c.curve??1
   for(const key of fields) $(key).value=c[key]
   $('color').value=accent(c)
 }
@@ -131,7 +155,7 @@ function render(){
     if(c.icon!=='None')el.append(glyph(c.icon))
     const label=document.createElement('span'), binding=document.createElement('b')
     label.textContent=c.label
-    binding.textContent=c.kind==='Stick'?c.bind+' / '+c.secondary:c.bind
+    binding.textContent=c.kind==='D-pad'?'↑  ←  ↓  →':(['Stick','Touchpad'].includes(c.kind)?c.bind+' / '+c.secondary:[c.bind,...(c.extra||[])].join(' + '))
     binding.hidden=c.label.toLowerCase()===c.bind.toLowerCase()||c.w<=14
     el.append(label,binding,document.createElement('em'))
     place(el,c)
@@ -139,9 +163,10 @@ function render(){
     el.onpointerdown=e=>{
       if([...held.values()].some(t=>t.c===c))return
       el.setPointerCapture(e.pointerId)
-      held.set(e.pointerId,{c,x:e.clientX,y:e.clientY,startX:c.x,startY:c.y})
+      held.set(e.pointerId,{c,x:e.clientX,y:e.clientY,startX:c.x,startY:c.y,lastX:e.clientX,lastY:e.clientY})
       if(editing)return choose(i)
       wake()
+      phone?.mutePaddles?.()
       if(layout().haptic)phone?.tap()
       if(c.kind==='Toggle')c.value=c.value?null:[1]
       el.onpointermove(e)
@@ -160,12 +185,21 @@ function render(){
         return place(el,c)
       }
       const r=el.getBoundingClientRect()
-      if(c.kind!=='Toggle')c.value=Engine.sample(c.kind,(e.clientX-r.x)/r.width,(e.clientY-r.y)/r.height)
+      if(c.kind==='Touchpad'){
+        const [dx,dy]=c.value||[0,0]
+        c.value=[Engine.clamp(dx+(e.clientX-t.lastX)/8),Engine.clamp(dy-(e.clientY-t.lastY)/8)]
+        t.lastX=e.clientX
+        t.lastY=e.clientY
+      }else if(c.kind!=='Toggle'){
+        const values=Engine.sample(c.kind,(e.clientX-r.x)/r.width,(e.clientY-r.y)/r.height)
+        c.value=values.map(v=>Engine.shape(v,(c.dead||0)/100,c.curve||1))
+      }
       dirty=true
     }
     el.onlostpointercapture=e=>{
       if(!held.delete(e.pointerId))return
       if(editing)return persist()
+      if(c.kind==='Touchpad'&&c.value)flush()
       if(c.kind!=='Toggle')delete c.value
       if(!held.size)wake()
       dirty=true
@@ -177,7 +211,8 @@ function render(){
 function flush(){
   const now=performance.now()
   if(!dirty&&(!live||now-lastSent<24))return
-  const out=Engine.merge(controls())
+  const pulses=paddleUntil.flatMap((until,side)=>until>now?[{bind:side?layout().paddleRight:layout().paddleLeft,value:[1]}]:[])
+  const out=Engine.merge([...controls(),...pulses])
   if(live){
     phone.send(Engine.encode(out))
     lastSent=now
@@ -196,6 +231,15 @@ function flush(){
     }else if(c.kind==='Slider')Object.assign(bar.style,{width:v*100+'%',height:'100%'})
     else bar.style.height=v*100+'%'
   })
+  for(const c of controls())if(c.kind==='Touchpad'&&c.value){
+    delete c.value
+    dirty=true
+  }
+}
+window.frameTap=side=>{
+  if(home||editing||!layout().paddles||$('options').open||side<0||side>1)return
+  paddleUntil[side]=performance.now()+90
+  dirty=true
 }
 function tick(){
   if(!home&&!editing&&phone&&!document.hidden){
@@ -204,17 +248,25 @@ function tick(){
       const angle=Number(phone.tilt())
       if(Number.isFinite(angle)){
         if(!Number.isFinite(center))center=angle
-        const value=Engine.steering(angle,center,layout().range)*(layout().invert?-1:1)
+        const target=Engine.steering(angle,center,layout().range,layout().gyroDead,layout().gyroCurve)*(layout().invert?-1:1)
+        const now=performance.now()
+        const retain=(layout().gyroSmooth/100)**((now-gyroTime)/16.67)
+        const value=target===0?0:target+(lastGyro-target)*retain
+        lastGyro=value;gyroTime=now
         for(const wheel of wheels)if(wheel.value?.[0]!==value){wheel.value=[value];dirty=true}
       }
     }
+  }
+  for(const side of [0,1])if(paddleUntil[side]&&performance.now()>=paddleUntil[side]){
+    paddleUntil[side]=0
+    dirty=true
   }
   flush()
   requestAnimationFrame(tick)
 }
 window.disarm=()=>{
   if(checking)forget()
-  if(live)phone.stop()
+  if(live)phone.send('00'.repeat(23))
   live=false
   render()
 }
@@ -245,9 +297,29 @@ $('live').onclick=()=>{
 }
 for(const key of fields)$(key).onchange=()=>{
   const c=controls()[selected]
+  if(key==='kind'&&$('kind').value==='Touchpad'){
+    c.bind='Mouse X'
+    c.secondary='Mouse Y'
+    c.extra=[]
+  }
   c[key]=['w','h'].includes(key)?Number($(key).value):$(key).value
   c.x=Math.min(c.x,100-c.w);c.y=Math.min(c.y,100-c.h)
   persist();render()
+}
+$('extra').onchange=()=>{
+  controls()[selected].extra=$('extra').value?[$('extra').value]:[]
+  persist();render()
+}
+for(const [i,id] of directionFields.entries())$(id).onchange=()=>{
+  const c=controls()[selected]
+  c.directions??=[...directions]
+  c.directions[i]=$(id).value
+  persist();render()
+}
+for(const id of ['dead','curve'])$(id).onchange=()=>{
+  const field=$(id)
+  controls()[selected][id]=Engine.clamp(field.valueAsNumber||Number(field.min),Number(field.min),Number(field.max))
+  persist()
 }
 function add(c){
   if(controls().length>=64)return
@@ -261,11 +333,12 @@ $('copy').onclick=()=>{
   add(c)
 }
 $('remove').onclick=()=>{controls().splice(selected,1);selected=0;persist();render()}
-const settings=['orientation','name','range','delay','invert','haptic','background']
+const settings=[...Object.keys(extras),'orientation','name','range','delay','invert','haptic','background']
 $('settings').onclick=()=>{
   window.disarm()
   for(const k of settings)$(k)[$(k).type==='checkbox'?'checked':'value']=layout()[k]
   $('options').showModal()
+  syncPaddles()
 }
 for(const k of settings)$(k).onchange=()=>{
   const el=$(k)
@@ -276,14 +349,14 @@ function append(l){
   $('options').close()
   home=false
   filter='All'
-  l.orientation=l.orientation==='portrait'?'portrait':'landscape'
+  normalizeLayout(l)
   index=layouts.push(l)-1;editing=true;selected=0;persist();render()
 }
 $('newLayout').onclick=()=>append({...clone(defaults[0]),name:'Custom '+(layouts.length+1),controls:[]})
 $('restore').onclick=()=>{
   if(!confirm('Reset the current layout?'))return
   const original=defaults.find(d=>d.name===layout().name)
-  if(original)layouts[index]=clone(original)
+  if(original)layouts[index]=normalizeLayout(clone(original))
   else layouts[index].controls=[]
   $('options').close();selected=0;persist();render()
 }
@@ -300,11 +373,16 @@ $('file').onchange=async e=>{
   const file=e.target.files[0]
   if(!file)return
   e.target.value=''
+  try{
+    if(file.size>65536||!receiveLayout(await file.text()))throw Error()
+  }catch{alert('Invalid PadForge keymap. Choose version 1 JSON under 64 KB.')}
+}
+function receiveLayout(json){
   const color=v=>typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v)
   const between=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b
+  if(new TextEncoder().encode(json).length>65536)return false
   try{
-    if(file.size>65536)throw Error()
-    const l=JSON.parse(await file.text())
+    const l=normalizeLayout(JSON.parse(json))
     if(l.version!==1||typeof l.name!=='string'||l.name.length>26||!color(l.background)||
        !between(l.range,10,180)||!between(l.delay,0,120)||typeof l.invert!=='boolean'||
        typeof l.haptic!=='boolean'||!Array.isArray(l.controls)||l.controls.length>64)throw Error()
@@ -312,9 +390,20 @@ $('file').onchange=async e=>{
       if(!kinds.includes(c.kind)||typeof c.label!=='string'||c.label.length>20||!color(c.color)||
         !Object.keys(icons).includes(c.icon)||![c.bind,c.secondary].every(k=>Engine.targets.includes(k))||
         !between(c.w,5,100)||!between(c.h,8,100)||!between(c.x,0,100-c.w)||!between(c.y,0,100-c.h))throw Error()
+      if(c.extra!==undefined&&(!Array.isArray(c.extra)||c.extra.length>1||!c.extra.every(k=>Engine.targets.includes(k))))throw Error()
+      if(c.directions!==undefined&&(!Array.isArray(c.directions)||c.directions.length!==4||!c.directions.every(k=>Engine.targets.includes(k))))throw Error()
+      if(c.dead!==undefined&&!between(c.dead,0,60)||c.curve!==undefined&&!between(c.curve,.4,3))throw Error()
       delete c.value
     }
-    append(l)
-  }catch{alert('Invalid PadForge layout. Choose a version 1 JSON file under 64 KB.')}
+    if(!between(l.gyroDead,0,20)||!between(l.gyroCurve,.4,3)||!between(l.gyroSmooth,0,90)||
+       typeof l.rumble!=='boolean'||typeof l.paddles!=='boolean'||
+       ![l.paddleLeft,l.paddleRight].every(k=>Engine.targets.includes(k)))throw Error()
+    if(mobile&&home){
+      layouts.push(l)
+      filter='All'
+      persist();render()
+    }else append(l)
+    return true
+  }catch{return false}
 }
 center=NaN

@@ -34,7 +34,7 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     await page.addInitScript(()=>{
       window.Phone={
         orient(v){window.requested=v}, keepAwake(){}, tilt(){return '0'}, tap(){},
-        connect(){}, stop(){}, send(packet){
+        connect(){}, stop(){}, finishTransfer(id, accepted){window.transfer={id,accepted}}, send(packet){
           window.lastPacket=packet
           window.linkStatus('Xbox connected')
         }
@@ -50,6 +50,12 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     await page.click('#live')
     await page.waitForFunction(()=>document.querySelector('#hostState').textContent==='Verified')
     assert.equal(await page.evaluate(()=>window.lastPacket),'00'.repeat(23))
+    await page.evaluate(()=>{
+      const template=JSON.parse(localStorage.getItem('padforge.v1'))[0]
+      window.keymapReceived(5,JSON.stringify({...template,name:'Sent from desktop'}))
+    })
+    assert.deepEqual(await page.evaluate(()=>window.transfer),{id:'5',accepted:true})
+    assert.equal(await page.locator('#cards button:has-text("Sent from desktop")').count(),1)
     await page.click('#cards button:has-text("Racing")')
     assert.equal(await page.evaluate(()=>window.requested),'landscape')
     await page.setViewportSize({width:800,height:360})

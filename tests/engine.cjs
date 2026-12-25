@@ -27,3 +27,19 @@ assert.equal(packet.readInt8(12),-8)
 assert.equal(packet[14],1)
 assert.equal(packet[15],81)
 console.log('23 input checks passed')
+const engine=require('../studio/engine.js')
+const direction=engine.sample('D-pad',.95,.5)
+const mapped=engine.merge([
+  {kind:'D-pad',directions:['Key W','Key S','Key A','Key D'],value:direction},
+  {kind:'Button',bind:'LB',extra:['Space'],value:[1]},
+  {kind:'Touchpad',bind:'Mouse X',secondary:'Mouse Y',value:[1,-.5]}
+])
+const received=engine.decode(Buffer.from(engine.encode(mapped),'hex'))
+assert.equal(received['Key D'],1)
+assert.equal(received.LB,1)
+assert.equal(received.Space,1)
+assert.equal(received['Mouse X'],16)
+assert.equal(received['Mouse Y'],8)
+assert.equal(engine.shape(.15,.2,2),0)
+assert.equal(engine.steering(46,0,90,2,2),.25)
+console.log('New input controls passed')

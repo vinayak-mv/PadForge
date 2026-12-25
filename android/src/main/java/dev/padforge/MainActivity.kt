@@ -1,13 +1,18 @@
 package dev.padforge
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.hardware.*
 import android.os.*
 import android.net.Uri
 import android.view.*
 import android.webkit.*
+import com.google.zxing.integration.android.IntentIntegrator
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.net.*
 import java.nio.ByteBuffer
 import java.security.SecureRandom
@@ -27,7 +32,13 @@ class MainActivity : Activity(), SensorEventListener {
     private var link: Link? = null
     @Volatile private var active = false
     @Volatile private var angle = Double.NaN
+    @Volatile private var rumbleEnabled = false
     private val matrix = FloatArray(9)
+    private val paddles by lazy {
+        AcousticPaddles(getPreferences(MODE_PRIVATE),
+            { message -> call("paddleStatus", JSONObject.quote(message)) },
+            { side -> call("frameTap", side.toString()) })
+    }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -56,6 +67,11 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
+        val scan = IntentIntegrator.parseActivityResult(request, result, data)
+        if (scan != null) {
+            scan.contents?.let { call("scanResult", JSONObject.quote(it)) }
+            return
+        }
         if (request == 1) {
             upload?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data))
             upload = null
@@ -75,6 +91,20 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     inner class Bridge {
+        @JavascriptInterface fun scan() = runOnUiThread {
+            IntentIntegrator(this@MainActivity).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                .setBeepEnabled(false).initiateScan()
+        }
+        @JavascriptInterface fun calibratePaddles() = runOnUiThread {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                paddles.calibrate()
+            } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
+        }
+        @JavascriptInterface fun listenPaddles(enabled: Boolean) = runOnUiThread {
+            if (!enabled || !active) paddles.stop()
+            else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) paddles.listen()
+            else call("paddleStatus", JSONObject.quote("Calibrate to grant microphone permission."))
+        }
         @JavascriptInterface fun orient(mode: String) {
             runOnUiThread {
                 requestedOrientation = if (mode == "landscape")
@@ -86,6 +116,8 @@ class MainActivity : Activity(), SensorEventListener {
             runOnUiThread { web.keepScreenOn = enabled }
         }
         @JavascriptInterface fun tilt() = angle.toString()
+        @JavascriptInterface fun allowRumble(enabled: Boolean) { rumbleEnabled = enabled }
+        @JavascriptInterface fun mutePaddles() { paddles.mute(220) }
         @JavascriptInterface fun tap() = vibrate(24, 95)
         @JavascriptInterface fun save(json: String) {
             export = json
@@ -112,12 +144,34 @@ class MainActivity : Activity(), SensorEventListener {
             }
         }
         @JavascriptInterface fun stop() { worker.execute { closeLink() } }
+        @JavascriptInterface fun poll() = enqueue { it.poll() }
+        @JavascriptInterface fun finishTransfer(id: String, accepted: Boolean) {
+            val revision = id.toLongOrNull()?.toInt() ?: return
+            enqueue { it.finishTransfer(revision, accepted) }
+        }
     }
 
-    private fun status(message: String) = web.post { web.evaluateJavascript("window.linkStatus?.('$message')", null) }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grants: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grants)
+        if (requestCode == 3 && grants.firstOrNull() == PackageManager.PERMISSION_GRANTED) paddles.calibrate()
+    }
+
+    private fun call(name: String, args: String) = web.post {
+        if (!isDestroyed) web.evaluateJavascript("window.$name?.($args)", null)
+    }
+    private fun status(message: String) = call("linkStatus", JSONObject.quote(message))
+    private fun enqueue(action: (Link) -> Unit) {
+        if (!active) return
+        worker.execute {
+            if (active) link?.let { runCatching { action(it) }.onFailure { closeLink(); status("Network error") } }
+        }
+    }
     private fun decode(hex: String) = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     private fun vibrate(ms: Long, intensity: Int) {
-        if (active && intensity > 0) motor.vibrate(VibrationEffect.createOneShot(ms, intensity))
+        if (active && intensity > 0) {
+            paddles.mute(ms + 140)
+            motor.vibrate(VibrationEffect.createOneShot(ms, intensity))
+        }
     }
     private fun closeLink() {
         link?.let {
@@ -141,28 +195,71 @@ class MainActivity : Activity(), SensorEventListener {
             connect(InetAddress.getByName(ip), 47982)
             soTimeout = 2
         }
+        private var revision = 0
+        private var chunkIndex = 0
+        private var chunkCount = 0
+        private var importing = false
+        private val incoming = ByteArrayOutputStream()
+
+        fun poll() {
+            if (importing) return
+            send(ByteBuffer.allocate(6).putInt(revision).putShort(chunkIndex.toShort()).array())
+        }
+
+        fun finishTransfer(id: Int, accepted: Boolean) {
+            if (id != revision || !importing) return
+            chunkIndex = chunkCount + if (accepted) 0 else 1
+            importing = false
+        }
+
+        private fun readKeymap(state: ByteArray) {
+            if (state.size < 11 || importing) return
+            val cursor = ByteBuffer.wrap(state)
+            cursor.position(2)
+            val id = cursor.int
+            val index = cursor.short.toInt()
+            val count = cursor.short.toInt()
+            if (count !in 1..73 || index !in 0 until count) return
+            if (id != revision) {
+                if (index != 0) return
+                revision = id
+                chunkIndex = 0
+                chunkCount = count
+                incoming.reset()
+            }
+            if (index != chunkIndex || count != chunkCount) return
+            incoming.write(state, 10, state.size - 10)
+            chunkIndex++
+            if (chunkIndex == count) {
+                importing = true
+                val json = incoming.toString("UTF-8")
+                call("keymapReceived", "${revision.toLong() and 0xffffffffL},${JSONObject.quote(json)}")
+            }
+        }
+
         fun send(frame: ByteArray) {
             val nonce = ByteBuffer.allocate(12).putLong(++seq).putInt(salt).array()
             cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, nonce))
             val bytes = nonce + cipher.doFinal(frame)
             socket.send(DatagramPacket(bytes, bytes.size))
             val now = SystemClock.elapsedRealtime()
-            val reply = DatagramPacket(ByteArray(31), 31)
+            val reply = DatagramPacket(ByteArray(1024), 1024)
             try {
                 socket.receive(reply)
                 val input = ByteBuffer.wrap(reply.data)
                 val raw = input.long
                 val id = raw and Long.MAX_VALUE
-                if (reply.length == 30 && raw < 0 && id > started && id > latest && id <= seq && input.int == salt) {
+                if (reply.length in 30..938 && raw < 0 && id > started && id > latest && id <= seq && input.int == salt) {
                     cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, reply.data, 0, 12))
-                    val state = cipher.doFinal(reply.data, 12, 18)
+                    val state = cipher.doFinal(reply.data, 12, reply.length - 12)
+                    if (frame.size == 6) readKeymap(state)
                     latest = id
                     lastAck = now
                     if (now - lastStatus > 400) {
                         status(if (state[1].toInt() == 1) "Xbox connected" else "Keyboard + mouse")
                         lastStatus = now
                     }
-                    if (now - lastBuzz > 65 && state[0].toInt() != 0) {
+                    if (rumbleEnabled && frame.size == 23 && now - lastBuzz > 65 && state[0].toInt() != 0) {
                         vibrate(80, state[0].toInt() and 255)
                         lastBuzz = now
                     }
@@ -189,10 +286,12 @@ class MainActivity : Activity(), SensorEventListener {
         active = false
         sensors.unregisterListener(this)
         worker.execute { closeLink() }
-        web.evaluateJavascript("window.disarm?.()", null)
+        paddles.stop()
+        web.evaluateJavascript("window.linkSuspended?.()", null)
         super.onPause()
     }
     override fun onDestroy() {
+        paddles.close()
         web.destroy()
         worker.shutdown()
         super.onDestroy()
