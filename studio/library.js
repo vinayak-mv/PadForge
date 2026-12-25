@@ -3,7 +3,9 @@ const previewParams=new URLSearchParams(location.search)
 const mobile=!!phone||previewParams.has('mobile')
 const themes={light:'Light mint',dark:'Dark teal',oled:'OLED Black'}
 let home=mobile,filter='All',host=null,checking=0
-let view=mobile&&(phone||previewParams.get('view')!=='keymaps')?'connection':'keymaps',preference='theme'
+let view=mobile?'connection':'keymaps'
+const previewView=previewParams.get('view')
+if(mobile&&!phone&&['keymaps','settings'].includes(previewView))view=previewView
 let theme=localStorage.getItem('padforge.theme')||'light'
 document.body.classList.toggle('mobile',mobile)
 if(mobile){
@@ -55,11 +57,6 @@ function tabs(attribute,selected){
     panel.hidden=panel.getAttribute('data-'+attribute+'-panel')!==selected
   }
 }
-function setPreference(next){
-  if(preference==='mic'&&next!=='mic')phone?.micAction?.('stop')
-  preference=next
-  tabs('preference',next)
-}
 function setView(next){
   if(view==='settings'&&next!=='settings')phone?.micAction?.('stop')
   home=mobile
@@ -68,15 +65,20 @@ function setView(next){
   window.disarm()
 }
 for(const b of document.querySelectorAll('#tabs button[data-view]'))b.onclick=()=>setView(b.dataset.view)
-for(const b of document.querySelectorAll('[data-preference]'))b.onclick=()=>setPreference(b.dataset.preference)
+for(const b of document.querySelectorAll('[data-preference]'))b.onclick=()=>tabs('preference',b.dataset.preference)
 for(const b of document.querySelectorAll('[data-option]'))b.onclick=()=>tabs('option',b.dataset.option)
 for(const b of document.querySelectorAll('[data-inspector]'))b.onclick=()=>tabs('inspector',b.dataset.inspector)
 if(!mobile){
   $('receiverBadge').onclick=()=>setView('connection')
   $('hostTitle').textContent='Receiver'
   $('settingsTitle').textContent='Preferences'
+  tabs('preference','theme')
+}else{
+  $('preferenceTabs').hidden=true
+  for(const group of document.querySelectorAll('.preference-group'))group.hidden=false
+  $('micControls').hidden=!phone?.micAction
+  $('micUnavailable').hidden=!!phone?.micAction
 }
-tabs('preference',preference)
 tabs('inspector','binding')
 tabs('option','layout')
 function savedDevices(){
@@ -89,8 +91,10 @@ function rememberDevice(ip){
 }
 function showDevices(){
   $('devices').replaceChildren()
-  $('deviceHint').textContent=mobile?'Choose an address to pair again. Session keys stay in memory.':'Previously connected phones'
-  for(const ip of savedDevices()){
+  const addresses=savedDevices()
+  $('deviceHint').textContent=addresses.length===0?'No saved devices.':
+    mobile?'Choose an address to pair again. Session keys stay in memory.':'Previously connected phones'
+  for(const ip of addresses){
     const row=document.createElement('div')
     row.className='row detail'
     const label=document.createElement('span')
@@ -105,7 +109,6 @@ function showDevices(){
   }
 }
 showDevices()
-$('micTab').hidden=!phone?.micAction
 for(const icon of Object.keys(icons).filter(k=>!k.startsWith('Window')&&!['Logo','Tune','Import','Export','Back','Wifi','Monitor','Clear','Scan'].includes(k))){
   const b=button('',()=>{$('icon').value=icon;$('icon').onchange()})
   b.title=icon
@@ -277,7 +280,13 @@ if(mobile){
 const microphoneActions={startMeters:'meters',stopMic:'stop',firstMic:'first',secondMic:'second',calibratePaddles:'grip',testPaddles:'test'}
 for(const [id,action] of Object.entries(microphoneActions))$(id).onclick=()=>phone?.micAction?.(action)
 $('openMicSettings').hidden=!phone?.micAction
-$('openMicSettings').onclick=()=>{$('options').close();setView('settings');setPreference('mic')}
+$('openMicSettings').onclick=()=>{
+  $('options').close()
+  setView('settings')
+  const heading=$('micHeading')
+  heading.scrollIntoView({block:'start'})
+  heading.focus({preventScroll:true})
+}
 window.paddleStatus=message=>{$('paddleStatus').textContent=message}
 window.micLevels=(left,right)=>{$('micLeft').value=left;$('micRight').value=right}
 window.micStage=stage=>{

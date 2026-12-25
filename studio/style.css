@@ -161,6 +161,7 @@ body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2)
 #preferences .tabs{margin-bottom:16px}
 #preferences h1{margin-bottom:14px}
 #preferences h2{font-size:16px}
+body:not(.mobile) .preference-group h2{display:none}
 #meters label{gap:12px}
 #meters meter{width:64%;height:18px}
 .mic-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0}
@@ -295,7 +296,12 @@ body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2)
 .mobile.portrait aside{width:100%;flex:1;min-height:0}
 .mobile.portrait:not(.home) #preset{display:none}
 .mobile.portrait #toolbar{justify-content:space-between}
-.mobile #preferences{padding:14px;overflow-y:auto;min-height:0}
+.mobile #preferences{padding:0;overflow-y:auto;min-height:0;background:transparent;overscroll-behavior:contain}
+.mobile .preference-group{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px}
+.mobile .preference-group+.preference-group{margin-top:12px}
+.mobile .preference-group h2{margin:0 0 8px;scroll-margin-top:12px}
+.mobile .preference-group #swatches{margin:0}
+.mobile #devices{max-height:none;overflow:visible}
 .portrait-layout section{flex-direction:column;font-size:clamp(9px,2.7cqw,16px);gap:6px}
 .portrait-layout section svg{max-height:28cqw}
 .portrait-layout .Stick{border-radius:40px}
