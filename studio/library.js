@@ -36,7 +36,7 @@ for(const [id,title] of Object.entries(themes)){
 }
 setTheme(Object.hasOwn(themes,theme)?theme:'light')
 function tabs(attribute,selected){
-  for(const button of document.querySelectorAll('[data-'+attribute+']')){
+  for(const button of document.querySelectorAll('button[data-'+attribute+']')){
     button.setAttribute('aria-pressed',String(button.dataset[attribute]===selected))
   }
   for(const panel of document.querySelectorAll('[data-'+attribute+'-panel]')){
@@ -55,7 +55,7 @@ function setView(next){
   editing=next==='keymaps'&&!mobile
   window.disarm()
 }
-for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>setView(b.dataset.view)
+for(const b of document.querySelectorAll('#tabs button[data-view]'))b.onclick=()=>setView(b.dataset.view)
 for(const b of document.querySelectorAll('[data-preference]'))b.onclick=()=>setPreference(b.dataset.preference)
 for(const b of document.querySelectorAll('[data-option]'))b.onclick=()=>tabs('option',b.dataset.option)
 for(const b of document.querySelectorAll('[data-inspector]'))b.onclick=()=>tabs('inspector',b.dataset.inspector)
