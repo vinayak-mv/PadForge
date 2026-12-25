@@ -2,6 +2,7 @@ package dev.padforge
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.hardware.*
 import android.os.*
 import android.net.Uri
@@ -30,7 +31,6 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         web = WebView(this)
         setContentView(web)
         web.settings.apply {
@@ -67,7 +67,24 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
+    @Deprecated("WebView handles keymap navigation first")
+    override fun onBackPressed() {
+        web.evaluateJavascript("window.goBack?.()") { handled ->
+            if (handled != "true") finish()
+        }
+    }
+
     inner class Bridge {
+        @JavascriptInterface fun orient(mode: String) {
+            runOnUiThread {
+                requestedOrientation = if (mode == "landscape")
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+        }
+        @JavascriptInterface fun keepAwake(enabled: Boolean) {
+            runOnUiThread { web.keepScreenOn = enabled }
+        }
         @JavascriptInterface fun tilt() = angle.toString()
         @JavascriptInterface fun tap() = vibrate(24, 95)
         @JavascriptInterface fun save(json: String) {

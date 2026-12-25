@@ -3,6 +3,19 @@ const $ = id => document.getElementById(id)
 const pad=$('pad'), phone=window.Phone
 const lime='#c5fb69', coral='#ff805f', ice='#88cbff'
 const icons={
+  Logo:'M10 2h4v5l-2 2-2-2zM22 10v4h-5l-2-2 2-2zM14 22h-4v-5l2-2 2 2zM2 14v-4h5l2 2-2 2z',
+  Tune:'M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z',
+  Monitor:'M3 4h18v13H3zM8 21h8m-4-4v4',
+  Wifi:'M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-3 8 0M12 20h.1',
+  Export:'M4 14v6h16v-6M12 15V3m-5 5 5-5 5 5',
+  Import:'M4 14v6h16v-6M12 3v12m-5-5 5 5 5-5',
+  Back:'M15 5l-7 7 7 7',
+  Gamepad:'M7 5h10q3 0 4 6l1 6q-1 5-6-1H8q-5 6-6 1l1-6q1-6 4-6M6 11h4M8 9v4m7-2h.1m2-2h.1',
+  Keyboard:'M2 5h20v14H2zM5 9h1m3 0h1m3 0h1m3 0h1M5 12h1m3 0h1m3 0h1m3 0h1m-9 3h6',
+  Clear:'M6 6l12 12M6 18 18 6',
+  Shield:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6z',
+  Bolt:'M13 2 4 14h7l-1 8 10-13h-8z',
+  Arrow:'M12 20V4M5 11l7-7 7 7',
   None:'',
   Steering:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 11q10-4 20 0M3 13q7 0 8 9m10-9q-7 0-8 9M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 2v3',
   Paddle:'M6 5l10-2 2 4-4 14H9L6 5M10 8h4m-3 4h2',
@@ -18,14 +31,14 @@ function control(kind,label,bind,x,y,w,h,icon='None',color=lime,secondary='LY'){
 }
 const defaults=[
   ['Racing',[
-    control('Button','DOWNSHIFT','LB',3,5,24,19,'Minus'),
-    control('Button','UPSHIFT','RB',73,5,24,19,'Plus'),
-    control('Pedal','BRAKE','LT',3,29,19,65,'Brake',coral),
-    control('Wheel','STEERING','LX',29,12,42,62,'Steering'),
-    control('Toggle','IGNITION','Key I',39,78,22,17,'Power'),
-    control('Pedal','THROTTLE','RT',78,29,19,65,'Throttle'),
-    control('Button','CAM','Key C',26,78,10,17,'Camera',ice),
-    control('Button','E-BRAKE','A',64,78,10,17,'Paddle',ice)
+    control('Button','Downshift','LB',3,5,24,19,'Minus'),
+    control('Button','Upshift','RB',73,5,24,19,'Plus'),
+    control('Pedal','Brake','LT',3,29,19,65,'Brake',coral),
+    control('Wheel','Steering','LX',29,8,42,64,'Steering'),
+    control('Toggle','Ignition','Key I',39,78,22,17,'Power'),
+    control('Pedal','Throttle','RT',78,29,19,65,'Throttle'),
+    control('Button','Cam','Key C',24,78,13,17,'Camera',ice),
+    control('Button','Drift','A',63,78,13,17,'Paddle',ice)
   ]],
   ['Gamepad',[
     control('Stick','MOVE','LX',5,29,27,58),
@@ -34,17 +47,26 @@ const defaults=[
     ...['A','B','X','Y'].map((v,i)=>control('Button',v,v,[79,89,69,79][i],[70,49,49,28][i],9,19,'None',[lime,coral,ice,'#ffcc66'][i])),
     control('Button','START','Start',44,29,12,12)
   ]],
+  ['Hybrid keys',[
+    ...['Guard','Tool','Attack','Place'].map((v,i)=>control('Button',v,['LB','LT','RB','RT'][i],2+i*24.3,4,23,15,['Shield','Paddle','Bolt','Camera'][i],i>1?coral:lime)),
+    control('Stick','Move','LX',2,40,15,33),
+    control('Stick','Look','RX',83,40,15,33,'None',ice,'RY'),
+    ...['↑','←','↓','→'].map((v,i)=>control('Button',v,['Up','Left','Down','Right'][i],[23,18,23,28][i],[33,49,65,49][i],5,16)),
+    ...['Esc','Key E','Tab','Space','Key T'].map((k,i)=>control('Button',['ESC','E','TAB','Jump','Chat'][i],k,[35,45,55,35,50][i],i<3?41:61,i<3?9:14,18,['Clear','Paddle','Keyboard','Arrow','Gamepad'][i])),
+    ...['Y','X','A','B'].map((v,i)=>control('Button',v,v,[71,65,71,77][i],[33,51,69,51][i],6,16,'None',i===3?coral:lime))
+  ]],
   ['Desktop',[
     control('Stick','CURSOR','Mouse X',6,15,32,69,'None',lime,'Mouse Y'),
     control('Button','LEFT','Click',45,15,23,43),
     control('Button','RIGHT','Right click',71,15,23,43,'None',ice),
     control('Button','SPACE','Space',45,63,49,21)
   ]]
-].map(([name,controls])=>({version:1,name,controls,range:90,delay:5,invert:false,haptic:true,background:'#000000'}))
+].map(([name,controls])=>({version:1,orientation:'landscape',name,controls,range:90,delay:5,invert:false,haptic:true,background:'#000000'}))
 const clone=obj=>JSON.parse(JSON.stringify(obj))
 let layouts=clone(defaults)
 try {layouts=JSON.parse(localStorage.getItem('padforge.v1'))||layouts} catch {}
-let index=0, selected=0, editing=false, live=false, center=0, dirty=true
+for(const l of layouts)l.orientation=l.orientation==='portrait'?'portrait':'landscape'
+let index=0, selected=0, editing=!phone&&!location.search.includes('mobile'), live=false, center=0, dirty=true
 let dim,black,previous='',lastSent=0
 const held=new Map()
 const layout=()=>layouts[index], controls=()=>layout().controls
@@ -74,39 +96,43 @@ const fields=['kind','label','icon','bind','secondary','w','h','color']
 function choose(i){
   selected=i
   const c=controls()[i]
-  $('fields').hidden=!c
+  $('fields').hidden=!c||!editing
   Array.from(pad.children).forEach((el,j)=>el.classList.toggle('chosen',editing&&i===j))
   if(!c)return
+  for(const b of $('iconGrid').children)b.setAttribute('aria-pressed',String(b.title===c.icon))
   $('yField').hidden=c.kind!=='Stick'
   for(const key of fields) $(key).value=c[key]
+  $('color').value=accent(c)
+}
+function accent(c){
+  const token=({[lime]:'--primary',[coral]:'--warm',[ice]:'--secondary'})[c.color]
+  return token?getComputedStyle(document.documentElement).getPropertyValue(token).trim():c.color
 }
 function render(){
   reset()
   options('preset',layouts.map(l=>l.name))
   $('preset').selectedIndex=index
-  $('editor').hidden=!editing
+  shell()
   $('edit').classList.toggle('active',editing)
   $('test').classList.toggle('active',!editing&&!live)
-  $('connect').textContent=live?'Stop':'Connect'
-  $('mode').textContent=live?'Connecting…':editing?'EDITING':'SIMULATION'
+  $('connect').textContent=live?'Stop':host?'Play':'Pair'
+  $('mode').textContent=live?'Connecting…':editing?'Editing':'Simulation'
   $('center').hidden=editing||!phone||!controls().some(c=>c.kind==='Wheel')
   pad.replaceChildren()
   pad.classList.toggle('edit',editing)
-  pad.style.backgroundColor=layout().background
+  pad.style.backgroundColor=theme==='oled'||layout().background==='#000000'?'':layout().background
   controls().forEach((c,i)=>{
     const el=document.createElement('section')
     el.className=c.kind
-    el.style.setProperty('--c',c.color)
-    if(c.icon!=='None'){
-      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
-      svg.setAttribute('viewBox','0 0 24 24')
-      const path=document.createElementNS(svg.namespaceURI,'path')
-      path.setAttribute('d',icons[c.icon])
-      svg.append(path);el.append(svg)
-    }
+    el.style.setProperty('--c',accent(c))
+    el.classList.toggle('compact',c.h<21)
+    el.classList.toggle('keycap',c.kind==='Button'&&c.w<=14&&!['A','B','X','Y'].includes(c.label))
+    el.classList.toggle('face',c.label===c.bind&&['A','B','X','Y'].includes(c.bind))
+    if(c.icon!=='None')el.append(glyph(c.icon))
     const label=document.createElement('span'), binding=document.createElement('b')
     label.textContent=c.label
     binding.textContent=c.kind==='Stick'?c.bind+' / '+c.secondary:c.bind
+    binding.hidden=c.label.toLowerCase()===c.bind.toLowerCase()||c.w<=14
     el.append(label,binding,document.createElement('em'))
     place(el,c)
     pad.append(el)
@@ -163,7 +189,7 @@ function flush(){
   controls().forEach((c,i)=>{
     const el=pad.children[i],bar=el.lastChild,v=c.value?.[0]||0
     el.classList.toggle('down',!!v)
-    if(c.kind==='Stick')bar.style.transform='translate('+v*85+'%,'+(-85*(c.value?.[1]||0))+'%)'
+    if(c.kind==='Stick')bar.style.transform='translate('+v*44+'%,'+(-44*(c.value?.[1]||0))+'%)'
     else if(c.kind==='Wheel'){
       const svg=el.querySelector('svg')
       if(svg)svg.style.transform='rotate('+v*layout().range+'deg)'
@@ -172,7 +198,7 @@ function flush(){
   })
 }
 function tick(){
-  if(!editing&&phone&&!document.hidden){
+  if(!home&&!editing&&phone&&!document.hidden){
     const wheels=controls().filter(c=>c.kind==='Wheel'&&![...held.values()].some(t=>t.c===c))
     if(wheels.length){
       const angle=Number(phone.tilt())
@@ -187,13 +213,19 @@ function tick(){
   requestAnimationFrame(tick)
 }
 window.disarm=()=>{
+  if(checking)forget()
   if(live)phone.stop()
   live=false
   render()
 }
-window.linkStatus=message=>{if(live)$('mode').textContent=message}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)window.disarm()})
 window.addEventListener('blur',()=>{if(live)window.disarm();else reset()})
+window.addEventListener('orientationchange',()=>{
+  if(phone&&!home){
+    reset()
+    center=NaN
+  }
+})
 $('center').onclick=()=>{center=Number(phone.tilt())}
 $('test').onclick=()=>{editing=false;window.disarm()}
 $('edit').onclick=()=>{editing=true;window.disarm()}
@@ -202,14 +234,6 @@ $('preset').onchange=e=>{
   window.disarm()
   index=next;selected=0;render()
 }
-$('connect').onclick=()=>{
-  if(live)return window.disarm()
-  if(!phone){
-    $('help').textContent='This desktop studio edits and tests layouts locally. Export JSON in Settings, then import it on Android. Run padforge.exe on your PC and connect from the phone.'
-    $('credentials').hidden=true
-  }
-  $('pair').showModal()
-}
 $('live').onclick=()=>{
   const ip=$('host').value.trim(),key=$('secret').value.trim()
   if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)||ip.split('.').some(v=>Number(v)>255)||!/^[a-f0-9]{32}$/i.test(key)){
@@ -217,10 +241,7 @@ $('live').onclick=()=>{
     return
   }
   $('pair').close()
-  editing=false;live=true
-  center=Number(phone.tilt())
-  phone.connect(ip,key)
-  render()
+  checkHost(ip,key)
 }
 for(const key of fields)$(key).onchange=()=>{
   const c=controls()[selected]
@@ -240,7 +261,7 @@ $('copy').onclick=()=>{
   add(c)
 }
 $('remove').onclick=()=>{controls().splice(selected,1);selected=0;persist();render()}
-const settings=['name','range','delay','invert','haptic','background']
+const settings=['orientation','name','range','delay','invert','haptic','background']
 $('settings').onclick=()=>{
   window.disarm()
   for(const k of settings)$(k)[$(k).type==='checkbox'?'checked':'value']=layout()[k]
@@ -253,12 +274,16 @@ for(const k of settings)$(k).onchange=()=>{
 }
 function append(l){
   $('options').close()
+  home=false
+  filter='All'
+  l.orientation=l.orientation==='portrait'?'portrait':'landscape'
   index=layouts.push(l)-1;editing=true;selected=0;persist();render()
 }
-$('newLayout').onclick=()=>append({...clone(defaults[0]),name:'Custom '+(layouts.length-2),controls:[]})
+$('newLayout').onclick=()=>append({...clone(defaults[0]),name:'Custom '+(layouts.length+1),controls:[]})
 $('restore').onclick=()=>{
   if(!confirm('Reset the current layout?'))return
-  if(index<3)layouts[index]=clone(defaults[index])
+  const original=defaults.find(d=>d.name===layout().name)
+  if(original)layouts[index]=clone(original)
   else layouts[index].controls=[]
   $('options').close();selected=0;persist();render()
 }
@@ -293,5 +318,3 @@ $('file').onchange=async e=>{
   }catch{alert('Invalid PadForge layout. Choose a version 1 JSON file under 64 KB.')}
 }
 center=NaN
-render()
-tick()

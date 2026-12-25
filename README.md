@@ -4,14 +4,16 @@ A local Wi-Fi controller for Windows x64 and Android 8+. This is an early hardwa
 
 ## Try the editor
 
-Open **studio/index.html** directly in a modern browser. Keep the adjacent files together. Test mode runs locally and shows the active outputs. In Edit, drag a control to move it and select its output, size, accent and icon. Settings includes new layouts, custom names, display options and JSON import/export. Local browser storage is device-specific. Export a backup before clearing app data or changing APK signatures.
+Open **studio/index.html** directly in a modern browser. Keep the adjacent files together. Choose a saved keymap on the left, drag controls in Edit, and set each binding, size, accent and icon in the inspector. Test mode shows local outputs. Export a keymap as JSON and import it from the Android library. Desktop connection instructions refer to the separate receiver console. The editor does not monitor its live status.
+
+On Android the library stays in portrait. A keymap opens in landscape by default. Its settings button lets you save a different orientation, including in exported JSON. Back returns to the library. Choose Light mint, Dark teal or OLED Black from Appearance beside the PadForge logo. The theme is local to each device. OLED Black overrides custom background colors. Export a backup before clearing app data or changing APK signatures.
 
 ## Run on Wi-Fi
 
 1. Push to GitHub and open the PadForge workflow under Actions. Download the Windows and Android artifacts, extract them and install the debug APK on your own phone. CI uses a temporary debug signing key, so an older APK may need to be uninstalled first.
 2. For keyboard and mouse, run **target/release/padforge.exe** directly. For Xbox output, first install the signed [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) driver if needed. ViGEmBus is archived. The Windows workflow builds [ViGEmClient.dll](https://github.com/nefarius/ViGEmClient) from the upstream master branch. Extract the whole archive and keep that x64 DLL beside the EXE. Local Cargo builds need the same DLL for Xbox support. If the console says Xbox unavailable, only keyboard and mouse will work.
 3. Use a trusted private LAN and permit inbound UDP 47982 on the private Windows firewall profile only. If the console shows a VPN address, use the PC's Wi-Fi IPv4 address from ipconfig. Avoid exposing this port to the internet.
-4. On Android, choose a layout and test it first. Hold the phone in landscape like a steering wheel, with the screen facing you. Open Connect, enter the address and fresh session key, then start live mode. Keep this key private. Anyone with it can send keyboard and mouse inputs until the receiver exits.
+4. On Android, tap Enter IP and supply the address and fresh session key. Check connection sends only neutral frames until the receiver replies or the check times out. Verified indicates a successful check. The key stays in memory and the address is saved locally. Open a keymap to test it, then tap Play to send live inputs. Keep the key private. Anyone with it can send keyboard and mouse inputs until the receiver exits.
 5. Verify the Xbox controller in **joy.cpl**. Use Center gyro at your neutral position. Adjust full lock and inversion in Settings. In a racing game select a gamepad and map LX to steering, LT to braking, RT to acceleration and LB/RB to shifts. Drag up on each pedal for more input. Touching the wheel temporarily overrides motion.
 6. Tap Stop before switching apps or closing the console. **Hold F12** to exit the receiver and release controls. An abrupt process kill bypasses cleanup. If the link goes quiet the receiver attempts to release all mapped inputs after 250 ms.
 

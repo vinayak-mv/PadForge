@@ -2,30 +2,54 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#08090a">
+<meta name="theme-color" content="#f5faf8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'">
 <title>PadForge Studio</title>
 <link rel="stylesheet" href="style.css">
-<header>
- <div class="brand"><svg viewBox="0 0 40 32"><path d="M1 30 13 2h26l-3 7H18L9 30zm12 0 7-17h14l-3 7h-7l-4 10z"/></svg>PadForge</div>
- <select id="preset" aria-label="Controller layout"></select>
- <div class="tabs"><button id="edit">Edit</button><button id="test" class="active">Test</button></div>
- <button id="settings" aria-label="Layout settings">⚙</button>
- <button id="connect" class="primary">Connect</button>
+<body>
+<header id="bar">
+ <div class="brand"><i data-icon="Logo"></i><div><strong>PadForge<span class="desktop"> Desktop</span></strong><small id="tagline">PC Remote Controller</small></div></div>
+ <button id="appearance" aria-label="Appearance" data-icon="Tune"></button>
+ <button id="sendFile" class="primary desktop" data-icon="Export">Export keymap</button>
 </header>
 <div id="workspace">
+ <nav id="library">
+  <article>
+   <div class="row"><strong id="hostTitle">Connection</strong><small id="hostState" class="chip">Local Wi-Fi</small></div>
+   <div class="detail"><i data-icon="Monitor"></i><div><b id="hostName">Windows receiver</b><small id="hostText">Run padforge.exe on this PC</small></div></div>
+   <div class="row">
+    <button id="pairHost" class="primary" data-icon="Wifi">Pair phone</button>
+    <button id="forget" hidden>Forget</button>
+   </div>
+  </article>
+  <article>
+   <div class="row"><strong>Saved keymaps <span id="count"></span></strong><button id="create">＋ New</button></div>
+   <div id="filters"></div>
+   <div id="cards"></div>
+   <button id="loadFile" data-icon="Import">Import keymap</button>
+  </article>
+ </nav>
  <div class="surface">
- <main id="pad" aria-label="Controller"></main>
- <footer><small id="mode">SIMULATION</small><output id="monitor">Neutral</output><button id="center">Center gyro</button></footer>
+  <div id="toolbar">
+   <button id="back" aria-label="Keymaps" data-icon="Back"></button>
+   <select id="preset" aria-label="Controller layout"></select>
+   <div class="tabs"><button id="edit">Edit</button><button id="test" class="active">Test</button></div>
+   <button id="settings" aria-label="Keymap settings" data-icon="Tune"></button>
+   <button id="connect" class="primary">Play</button>
+  </div>
+  <main id="pad" aria-label="Controller"></main>
+  <footer><small id="mode">Simulation</small><output id="monitor">Neutral</output><button id="center">Center gyro</button></footer>
  </div>
- <aside hidden id="editor">
- <div class="row"><strong>Controls</strong><button id="add">+ Add</button></div>
+ <aside id="editor">
+ <div class="row"><strong>Inspector</strong><button id="add">＋ Add key</button></div>
+ <p id="empty">Select Edit to change the controls.</p>
  <div id="fields">
  <label>Type<select id="kind"></select></label>
  <label>Label<input id="label" maxlength="20"></label>
- <label>Icon<select id="icon"></select></label>
+ <select hidden id="icon"></select>
  <label>Output<select id="bind"></select></label>
  <label id="yField">Y axis<select id="secondary"></select></label>
+ <div class="row">Button icon</div><div id="iconGrid"></div>
  <label>Width<input type="range" min="5" max="100" id="w"></label>
  <label>Height<input type="range" min="8" max="100" id="h"></label>
  <label>Accent<input type="color" id="color"></label>
@@ -33,9 +57,15 @@
  </div>
  </aside>
 </div>
+<dialog id="themes">
+ <form method="dialog"><strong>Appearance</strong><button>Done</button></form>
+ <div id="swatches"></div>
+ <p>OLED Black keeps the controller background black. Adjust the hold-to-blackout timer in each keymap.</p>
+</dialog>
 <dialog id="options">
  <form method="dialog"><strong>Layout settings</strong><button>Done</button></form>
  <label>Layout name<input id="name" maxlength="26"></label>
+ <label>Orientation<select id="orientation"><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
  <label>Full lock, degrees<input id="range" type="number" min="10" max="180"></label>
  <label>Invert steering<input id="invert" type="checkbox"></label>
  <label>Blackout delay, seconds<input id="delay" type="number" min="0" max="120"></label>
@@ -51,9 +81,10 @@
  <div id="credentials">
  <label>PC address<input id="host" placeholder="192.168.1.6" inputmode="decimal"></label>
  <input id="secret" type="password" placeholder="32-character session key" maxlength="32" autocomplete="off">
- <p>Live mode sends your mappings to Windows. Hold F12 on the PC to stop.</p>
- <button id="live" class="primary">Start live mode</button>
+ <p>Only Play sends controls to Windows. Hold F12 on the PC to stop.</p>
+ <button id="live" class="primary">Check connection</button>
  </div>
 </dialog>
 <script src="engine.js"></script><script src="app.js"></script>
-</html>
+<script src="library.js"></script>
+</body></html>
