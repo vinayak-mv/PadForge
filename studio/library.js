@@ -5,6 +5,8 @@ let home=mobile,filter='All',host=null,checking=0
 let view=mobile?'connection':'keymaps',preference='theme'
 let theme=localStorage.getItem('padforge.theme')||'light'
 document.body.classList.toggle('mobile',mobile)
+// Match the tab order to the visual order on handheld screens.
+if(mobile)$('workspace').after($('tabs'))
 function glyph(name){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
   svg.setAttribute('viewBox','0 0 24 24')
@@ -135,11 +137,11 @@ function library(){
     $('cards').append(b)
   })
 }
-function openMap(i){
+function openMap(i,nextView='keymaps'){
   if(checking)forget()
   reset()
   home=false
-  view='keymaps'
+  view=nextView
   index=i;selected=0;center=NaN
   editing=!mobile
   render()
@@ -176,8 +178,9 @@ function shell(){
 }
 $('back').onclick=()=>{
   filter='All'
-  setView('keymaps')
+  setView(view==='simulation'?'simulation':'keymaps')
 }
+$('expandController').onclick=()=>openMap(index,'simulation')
 window.goBack=()=>{
   const modal=document.querySelector('dialog[open]')
   if(modal)modal.close()
@@ -210,6 +213,7 @@ function forget(message='Offline'){
   $('hostState').textContent=message
   $('hostName').textContent='No paired PC'
   $('hostText').textContent='Use the same Wi-Fi as your PC'
+  $('pairGuide').hidden=!mobile
   $('forget').hidden=true
   $('pairHost').lastChild.textContent='Enter IP'
 }
@@ -218,6 +222,7 @@ if(mobile){
   $('host').value=localStorage.getItem('padforge.ip')||''
   $('forget').onclick=()=>{forget();$('host').value='';localStorage.removeItem('padforge.ip')}
   $('scan').hidden=!phone?.scan
+  if(phone?.scan)$('pairGuideMethod').textContent='Scan the QR code or enter the PC address and session key.'
   $('scan').onclick=()=>phone.scan()
 
   $('options').addEventListener('close',()=>{
@@ -265,6 +270,7 @@ function checkHost(ip,key){
   host={ip,key}
   $('pairHost').disabled=true
   $('hostName').textContent=ip
+  $('pairGuide').hidden=true
   $('hostText').textContent='Waiting for the receiver'
   phone.connect(ip,key)
   const start=performance.now()

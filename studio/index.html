@@ -20,7 +20,7 @@
 <div id="workspace">
  <div id="library">
   <article id="connectionPanel">
-   <div class="row"><strong id="hostTitle">Connection</strong><small id="hostState" class="chip">Local Wi-Fi</small></div>
+   <div class="row"><h1 id="hostTitle">Connection</h1><small id="hostState" class="chip">Local Wi-Fi</small></div>
    <div class="detail"><i data-icon="Monitor"></i><div><b id="hostName">Windows receiver</b><small id="hostText">Run padforge.exe on this PC</small></div></div>
    <div class="row" id="pairActions">
     <button id="pairHost" class="primary" data-icon="Wifi">Pair phone</button>
@@ -31,6 +31,14 @@
    <button id="share" hidden>Send keymap to phone</button>
    <p id="delivery" hidden role="status"></p>
   </article>
+  <article id="pairGuide" hidden>
+   <h2 id="pairGuideTitle">Connect to your PC</h2>
+   <ol>
+    <li>Open PadForge Desktop and select <b>Pair phone</b>.</li>
+    <li>Connect both devices to the same Wi-Fi network.</li>
+    <li id="pairGuideMethod">Enter the PC address and session key.</li>
+   </ol>
+  </article>
   <article id="inputTester" hidden>
    <div class="row"><strong>Received input</strong><button id="outputMode">Pause output</button></div>
    <p id="xboxStatus"></p>
@@ -38,13 +46,17 @@
    <output id="receivedKeys">Neutral</output>
   </article>
   <article id="keymapPanel">
-   <div class="row"><strong>Saved keymaps <span id="count"></span></strong><button id="create">＋ New</button></div>
+   <div class="row"><h1>Keymaps <span id="count"></span></h1><button id="create">＋ New</button></div>
    <div id="filters"></div>
    <div id="cards"></div>
    <button id="loadFile" data-icon="Import">Import keymap</button>
   </article>
  </div>
  <div class="surface">
+  <div id="simulationHelp">
+   <div><h1>Simulation</h1><p>Try the controls and see their mapped outputs.</p></div>
+   <button id="expandController" data-icon="Gamepad">Full screen</button>
+  </div>
   <div id="toolbar">
    <button id="back" aria-label="Keymaps" data-icon="Back"></button>
    <select id="preset" aria-label="Controller layout"></select>
@@ -83,6 +95,7 @@
  </div>
  </aside>
  <article id="preferences">
+  <h1>Settings</h1>
   <div class="tabs" aria-label="Settings"><button data-preference="theme">Themes</button><button data-preference="devices">Saved devices</button><button id="micTab" data-preference="mic">Microphones</button></div>
   <div data-preference-panel="theme"><div id="swatches"></div></div>
   <div data-preference-panel="devices" hidden><p id="deviceHint"></p><div id="devices"></div></div>
@@ -139,7 +152,7 @@
  <p id="help">Open Pair phone in PadForge Desktop to find the PC address and session key.</p>
  <div id="credentials">
  <label>PC address<input id="host" placeholder="192.168.1.6" inputmode="decimal"></label>
- <input id="secret" type="password" placeholder="32-character session key" maxlength="32" autocomplete="off">
+ <label>Session key<input id="secret" type="password" placeholder="32 characters" maxlength="32" autocomplete="off"></label>
  <p>Only Play sends controls to Windows. Hold F12 on the PC to stop.</p>
  <button id="live" class="primary">Check connection</button>
  </div>

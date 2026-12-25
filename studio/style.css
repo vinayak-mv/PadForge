@@ -13,6 +13,7 @@
 :root{font:14px/1.4 "Segoe UI",Roboto,system-ui,sans-serif;background:var(--bg);color:var(--text);overscroll-behavior:none}
 body{margin:0}
 h1,p{margin:0}
+h1{font-size:18px;line-height:1.25;letter-spacing:-.45px}
 p{color:var(--muted);line-height:1.6}
 strong{font-size:17px;letter-spacing:-.45px;font-weight:650}
 small,code,output{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -53,6 +54,10 @@ article,aside,.surface,dialog{background:var(--paper);border-radius:22px;padding
 #pairActions:has(#scan:not([hidden])) #scan{order:-1;background:var(--primary);color:var(--on)}
 #pairActions:has(#scan:not([hidden])) #pairHost{background:var(--tint);color:var(--text)}
 #share{width:100%;margin-top:12px}
+#pairGuide,#simulationHelp{display:none}
+#pairGuide h2{margin:0;font-size:15px;letter-spacing:-.2px}
+#pairGuide ol{display:grid;gap:8px;margin:12px 0 0;padding-left:20px;color:var(--muted);line-height:1.45}
+#pairGuide li::marker{color:var(--primary);font-weight:650}
 #delivery:not(:empty),#xboxStatus{margin-top:10px;overflow-wrap:anywhere}
 #receivedAxes label{margin:5px 0}
 #receivedAxes meter{width:65%;height:11px}
@@ -118,7 +123,7 @@ input[type=color]{padding:5px}
 dialog{width:min(420px,94vw);border:0;color:var(--text);padding:22px;max-height:92dvh}
 dialog::backdrop{background:#05171565}
 dialog .row,dialog p,dialog form{margin:10px 0}
-dialog .row button,#secret,#live{width:100%;min-height:42px}
+dialog .row button,#live{width:100%;min-height:42px}
 #swatches{display:grid;gap:10px;margin:18px 0}
 #swatches button{background:var(--bg);color:var(--text);border:1px solid var(--line);padding:16px;justify-content:flex-start;border-radius:16px}
 #swatches button[aria-pressed=true]{outline:2px solid var(--primary);outline-offset:-2px}
@@ -152,6 +157,7 @@ body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2)
 #fields label{margin:8px 0}
 #fields .tabs{margin:8px 0}
 #preferences .tabs{margin-bottom:16px}
+#preferences h1{margin-bottom:14px}
 #preferences h2{font-size:16px}
 #meters label{gap:12px}
 #meters meter{width:64%;height:18px}
@@ -181,20 +187,30 @@ body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2)
 .mobile{padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left))}
 .mobile button,.mobile select,.mobile input{min-height:38px}
 .mobile input,.mobile select{font-size:16px}
-.mobile .desktop,.mobile:not(.home) header,.mobile:not(.home) #tabs,.mobile.home[data-view=keymaps] .surface,.mobile.home #editor,.mobile:not(.editing) #editor{display:none}
+.mobile .desktop,.mobile #appearance,.mobile:not(.home) header,.mobile:not(.home) #tabs,.mobile.home[data-view=keymaps] .surface,.mobile.home #editor,.mobile:not(.editing) #editor{display:none}
 .mobile:not(.home)[data-view=keymaps] #keymapPanel{display:none}
-.mobile.home{max-width:480px;margin:auto;padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right))}
-.mobile header{background:none;border:none;padding:18px 0 14px}
+.mobile.home{width:100%;max-width:480px;margin:auto;padding-bottom:0;padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right))}
+.mobile header{background:none;border:none;padding:16px 0 12px}
 .mobile #tagline{font:13px system-ui}
-.mobile #tabs{padding:4px;gap:2px;justify-content:space-between;background:var(--key);border:0;border-radius:17px}
-.mobile #tabs button{flex:1;flex-direction:column;gap:4px;padding:7px 2px;min-height:48px;border-radius:13px;font-size:clamp(10px,3vw,13px)}
-.mobile #tabs button svg{width:16px;height:16px}
-.mobile #tabs button[aria-pressed=true]{background:var(--paper);color:var(--primary);box-shadow:0 1px 2px #0001}
-.mobile.home #workspace{padding:16px 0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.mobile #tabs{
+ margin-inline:calc(0px - max(18px,env(safe-area-inset-left))) calc(0px - max(18px,env(safe-area-inset-right)));
+ padding:6px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;
+ background:var(--paper);border:0;border-top:1px solid var(--line)
+}
+.mobile:not(.home) #tabs{display:none}
+.mobile #tabs button{flex-direction:column;gap:4px;min-height:52px;padding:4px 2px;border-radius:12px;font-size:clamp(10px,3vw,12px)}
+.mobile #tabs button svg{width:46px;height:25px;padding:4px 14px;border-radius:18px}
+.mobile #tabs button[aria-pressed=true]{background:transparent;color:var(--primary);font-weight:700}
+.mobile #tabs button[aria-pressed=true] svg{background:var(--tint)}
+.mobile.home #workspace{padding:8px 0 14px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.mobile.home[data-view=connection] #workspace{overflow-y:auto}
 .mobile #connectionPanel{padding:16px}
+.mobile[data-view=connection] #pairGuide{display:block;padding:14px 16px;background:var(--soft);border:1px solid var(--line)}
 .mobile #pairActions button{min-height:44px}
 .mobile .detail small{font-family:inherit;font-size:12px}
 .mobile #keymapPanel{background:none;padding:0}
+.mobile h1{font-size:22px;letter-spacing:-.6px}
 .mobile #filters{display:flex;gap:5px;overflow:auto;padding:6px 0;flex:none}
 .mobile #filters button{min-height:32px;font-size:12px;padding:0 8px}
 .mobile #cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:0}
@@ -208,9 +224,18 @@ body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2)
 .mobile .surface{flex:1;min-width:0;background:none;padding:0}
 .mobile #toolbar{margin:4px 0}
 .mobile #back,.mobile #connect{display:flex}
-.mobile.home #back,.mobile.home #edit,.mobile.home #settings{display:none}
+.mobile.home #back,.mobile.home #edit,.mobile.home #test,.mobile.home #settings,.mobile.home #connect{display:none}
+.mobile.home[data-view=simulation] #simulationHelp{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+#simulationHelp p{font-size:12px;margin-top:2px}
+#expandController{padding:0 9px;white-space:nowrap}
+#expandController svg{width:16px;height:16px}
+.mobile.home[data-view=simulation] #toolbar{margin:0 0 8px}
+.mobile.home[data-view=simulation] #toolbar .tabs{display:none}
+.mobile.home[data-view=simulation] #preset{border:1px solid var(--line);background:var(--paper);padding:0 12px;border-radius:12px;font-size:15px}
+.mobile.home[data-view=simulation] #center{display:none}
 .mobile #toolbar button{padding:0 9px}
 .mobile .surface main{width:100%;box-shadow:none;border-radius:17px}
+.mobile.home .surface .portrait-layout{width:min(100%,calc(max(120px,100dvh - 300px)/2));aspect-ratio:1/2}
 .mobile:not(.home) .surface main{flex:1;aspect-ratio:auto}
 .mobile:not(.home) #editor{max-height:100%}
 .mobile footer{margin:4px 0;background:none;padding:0 6px;min-height:24px}
@@ -222,12 +247,12 @@ body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2)
 .mobile.portrait aside{width:100%;flex:1;min-height:0}
 .mobile.portrait:not(.home) #preset{display:none}
 .mobile.portrait #toolbar{justify-content:space-between}
-.mobile #preferences{padding:12px}
-.portrait section{flex-direction:column;font-size:clamp(9px,2.7cqw,16px);gap:6px}
-.portrait section svg{max-height:28cqw}
-.portrait .Stick{border-radius:40px}
-.portrait .compact svg{max-width:65%;height:24%}
-.portrait .Stick span{font-size:2.6cqw}
+.mobile #preferences{padding:14px;overflow-y:auto;min-height:0}
+.portrait-layout section{flex-direction:column;font-size:clamp(9px,2.7cqw,16px);gap:6px}
+.portrait-layout section svg{max-height:28cqw}
+.portrait-layout .Stick{border-radius:40px}
+.portrait-layout .compact svg{max-width:65%;height:24%}
+.portrait-layout .Stick span{font-size:2.6cqw}
 [data-theme=oled] main,[data-theme=oled] section{background:#000}
 [data-theme=oled] section:not(.Wheel){border:1px solid var(--line);box-shadow:none}
 [data-theme=oled] .Stick em{opacity:.3}

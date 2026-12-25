@@ -146,6 +146,7 @@ function render(){
   $('center').hidden=editing||!phone||!controls().some(c=>c.kind==='Wheel')
   pad.replaceChildren()
   pad.classList.toggle('edit',editing)
+  pad.classList.toggle('portrait-layout',layout().orientation==='portrait')
   pad.style.backgroundColor=theme==='oled'||layout().background==='#000000'?'':layout().background
   controls().forEach((c,i)=>{
     const el=document.createElement('section')
