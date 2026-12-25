@@ -230,15 +230,61 @@ body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2)
 .mobile #cards button:focus-visible{outline-offset:-2px}
 .mobile #cards b{grid-column:1;grid-row:2;font-size:16px;letter-spacing:-.25px;line-height:1.2}
 .mobile #cards small{grid-column:1;grid-row:3;font-size:11px;line-height:1.3}
-.map-thumbnail{grid-column:1/-1;position:relative;display:block;width:100%;aspect-ratio:1.55;border-radius:9px;background:color-mix(in srgb,var(--tint) 70%,var(--paper));margin-bottom:3px;overflow:hidden}
-.map-outline{position:absolute;inset:8px}
-.map-outline.vertical{left:50%;right:auto;width:auto;aspect-ratio:1/2;transform:translateX(-50%)}
-.map-key{position:absolute;border-radius:4px;background:var(--primary)}
-.map-key.round,.map-key[data-kind="Stick"]{border-radius:50%}
-.map-key[data-kind="Stick"]{border:1px solid var(--primary);background:transparent}
-.map-key[data-kind="Stick"]::after{content:'';position:absolute;inset:20%;border-radius:50%;background:var(--primary)}
-.map-key[data-kind="Wheel"]{display:grid;place-items:center;background:transparent}
-.map-key[data-kind="Wheel"] svg{width:100%;height:100%;color:var(--primary);stroke-width:2.2}
+.map-thumbnail{
+ --map-stroke:color-mix(in srgb,var(--muted) 62%,var(--line));
+ --map-fill:color-mix(in srgb,var(--map-stroke) 10%,transparent);
+ grid-column:1/-1;
+ position:relative;
+ display:block;
+ width:100%;
+ aspect-ratio:1.8;
+ margin-bottom:4px;
+ overflow:hidden;
+ border-radius:9px;
+ background:var(--soft)
+}
+.map-outline{
+ position:absolute;
+ top:50%;
+ left:50%;
+ width:calc(100% - 18px);
+ aspect-ratio:2.15;
+ transform:translate(-50%,-50%)
+}
+.map-outline.vertical{width:auto;height:calc(100% - 14px);aspect-ratio:1/2}
+.map-key{
+ position:absolute;
+ border:1px solid var(--map-stroke);
+ border-radius:3px;
+ background:var(--map-fill)
+}
+.map-key.round,.map-key[data-kind="Stick"]{
+ display:grid;
+ place-items:center;
+ container-type:size;
+ border:0;
+ background:none
+}
+.map-key.round::before,.map-key[data-kind="Stick"]::before{
+ content:'';
+ grid-area:1/1;
+ width:min(100cqw,100cqh);
+ aspect-ratio:1;
+ border:1px solid var(--map-stroke);
+ border-radius:50%;
+ background:var(--map-fill)
+}
+.map-key[data-kind="Stick"]::after{
+ content:'';
+ grid-area:1/1;
+ width:min(42cqw,42cqh);
+ aspect-ratio:1;
+ border:1px solid var(--map-stroke);
+ border-radius:50%
+}
+.map-key[data-kind="Wheel"]{display:grid;place-items:center;border:0;background:none}
+.map-key[data-kind="Wheel"] svg{display:block;width:100%;height:100%;max-height:100%;color:var(--map-stroke);stroke-width:1.25}
+.map-key[data-kind="Touchpad"]{border-style:dashed}
 .map-chevron{grid-column:2;grid-row:2/4;align-self:center;width:14px;height:14px;color:var(--muted);transform:rotate(180deg)}
 @media(max-width:350px){
  .mobile #filters{gap:4px}

@@ -84,6 +84,8 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     const firstKeymap=await page.locator('#cards button').first().boundingBox()
     assert.ok(mobileImport.y+mobileImport.height<firstKeymap.y)
     assert.equal(await page.locator('#cards button').first().locator('.map-key').count(),await page.evaluate(()=>layouts[0].controls.length))
+    const preview=await page.locator('.map-outline').first().boundingBox()
+    assert.ok(Math.abs(preview.width/preview.height-2.15)<0.02)
     const racingFilter=page.locator('#filters button', {hasText:'Racing'})
     await racingFilter.focus()
     await page.keyboard.press('Enter')
