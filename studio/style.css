@@ -54,7 +54,7 @@ article,aside,.surface,dialog{background:var(--paper);border-radius:22px;padding
 #pairActions:has(#scan:not([hidden])) #scan{order:-1;background:var(--primary);color:var(--on)}
 #pairActions:has(#scan:not([hidden])) #pairHost{background:var(--tint);color:var(--text)}
 #share{width:100%;margin-top:12px}
-#pairGuide,#simulationHelp{display:none}
+#pairGuide{display:none}
 #pairGuide h2{margin:0;font-size:15px;letter-spacing:-.2px}
 #pairGuide ol{display:grid;gap:8px;margin:12px 0 0;padding-left:20px;color:var(--muted);line-height:1.45}
 #pairGuide li::marker{color:var(--primary);font-weight:650}
@@ -68,6 +68,8 @@ article,aside,.surface,dialog{background:var(--paper);border-radius:22px;padding
 #paddleStatus:not(:empty){margin-top:8px}
 .Touchpad{background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/14px 14px,var(--soft);border:1px solid var(--line)}
 #count{font:13px monospace;color:var(--muted)}
+#keymapActions{display:flex;align-items:center;gap:6px;flex:none}
+#keymapActions svg{width:16px;height:16px}
 #cards{display:grid;gap:6px;margin:12px 0}
 #cards button{background:var(--soft);border-radius:18px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;padding:12px;gap:1px 9px}
 #cards i{grid-row:1/3;color:var(--primary);width:20px}
@@ -195,7 +197,7 @@ body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2)
 .mobile #tabs{
  margin-inline:calc(0px - max(18px,env(safe-area-inset-left))) calc(0px - max(18px,env(safe-area-inset-right)));
  padding:6px max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
- display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;
  background:var(--paper);border:0;border-top:1px solid var(--line)
 }
 .mobile:not(.home) #tabs{display:none}
@@ -211,31 +213,44 @@ body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2)
 .mobile .detail small{font-family:inherit;font-size:12px}
 .mobile #keymapPanel{background:none;padding:0}
 .mobile h1{font-size:22px;letter-spacing:-.6px}
-.mobile #filters{display:flex;gap:5px;overflow:auto;padding:6px 0;flex:none}
-.mobile #filters button{min-height:32px;font-size:12px;padding:0 8px}
-.mobile #cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:0}
-.mobile #cards button{background:var(--paper);min-height:116px;padding:14px;grid-template-columns:1fr auto;border-radius:19px;gap:3px}
-.mobile #cards i{background:var(--tint);grid-row:1;width:34px;height:34px;margin-bottom:5px}
-.mobile #cards .warm{color:#fff;background:#b05e3d}
-.mobile #cards code{grid-column:2;grid-row:1;align-self:start;white-space:nowrap}
-.mobile #cards b,.mobile #cards small{grid-column:1/-1}
-.mobile #cards b{font-size:15px}
+.mobile .keymap-heading{gap:6px;margin-bottom:12px}
+.mobile .keymap-heading h1{white-space:nowrap}
+.mobile #keymapActions button{width:auto;min-height:42px;border-radius:12px;padding:0 10px;gap:5px;font-size:13px}
+.mobile #keymapActions #create{background:var(--primary);color:var(--on)}
+.mobile #keymapActions #loadFile{background:transparent;border:1px solid var(--line);color:var(--primary)}
+.mobile #filters{display:flex;gap:5px;overflow-x:auto;padding:2px 2px 12px;flex:none;scrollbar-width:none}
+.mobile #filters button{flex:none;min-height:34px;padding:0 9px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);font-size:12px}
+.mobile #filters button[aria-pressed=true]{background:var(--tint);border-color:var(--primary);color:var(--text);font-weight:650}
+.mobile #cards{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:10px;margin:0;padding:1px}
+.mobile #cards button{
+ background:var(--paper);border:1px solid var(--line);border-radius:15px;
+ grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto;
+ justify-content:stretch;align-items:start;gap:3px 4px;padding:8px
+}
+.mobile #cards button:focus-visible{outline-offset:-2px}
+.mobile #cards b{grid-column:1;grid-row:2;font-size:16px;letter-spacing:-.25px;line-height:1.2}
+.mobile #cards small{grid-column:1;grid-row:3;font-size:11px;line-height:1.3}
+.map-thumbnail{grid-column:1/-1;position:relative;display:block;width:100%;aspect-ratio:1.55;border-radius:9px;background:color-mix(in srgb,var(--tint) 70%,var(--paper));margin-bottom:3px;overflow:hidden}
+.map-outline{position:absolute;inset:8px}
+.map-outline.vertical{left:50%;right:auto;width:auto;aspect-ratio:1/2;transform:translateX(-50%)}
+.map-key{position:absolute;border-radius:4px;background:var(--primary)}
+.map-key.round,.map-key[data-kind="Stick"]{border-radius:50%}
+.map-key[data-kind="Stick"]{border:1px solid var(--primary);background:transparent}
+.map-key[data-kind="Stick"]::after{content:'';position:absolute;inset:20%;border-radius:50%;background:var(--primary)}
+.map-key[data-kind="Wheel"]{display:grid;place-items:center;background:transparent}
+.map-key[data-kind="Wheel"] svg{width:100%;height:100%;color:var(--primary);stroke-width:2.2}
+.map-chevron{grid-column:2;grid-row:2/4;align-self:center;width:14px;height:14px;color:var(--muted);transform:rotate(180deg)}
+@media(max-width:350px){
+ .mobile #filters{gap:4px}
+ .mobile #filters button{padding-inline:6px}
+}
 .mobile:not(.home) #workspace{display:flex;align-items:stretch;padding:0;gap:8px}
 .mobile .surface{flex:1;min-width:0;background:none;padding:0}
 .mobile #toolbar{margin:4px 0}
 .mobile #back,.mobile #connect{display:flex}
 .mobile.home #back,.mobile.home #edit,.mobile.home #test,.mobile.home #settings,.mobile.home #connect{display:none}
-.mobile.home[data-view=simulation] #simulationHelp{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
-#simulationHelp p{font-size:12px;margin-top:2px}
-#expandController{padding:0 9px;white-space:nowrap}
-#expandController svg{width:16px;height:16px}
-.mobile.home[data-view=simulation] #toolbar{margin:0 0 8px}
-.mobile.home[data-view=simulation] #toolbar .tabs{display:none}
-.mobile.home[data-view=simulation] #preset{border:1px solid var(--line);background:var(--paper);padding:0 12px;border-radius:12px;font-size:15px}
-.mobile.home[data-view=simulation] #center{display:none}
 .mobile #toolbar button{padding:0 9px}
 .mobile .surface main{width:100%;box-shadow:none;border-radius:17px}
-.mobile.home .surface .portrait-layout{width:min(100%,calc(max(120px,100dvh - 300px)/2));aspect-ratio:1/2}
 .mobile:not(.home) .surface main{flex:1;aspect-ratio:auto}
 .mobile:not(.home) #editor{max-height:100%}
 .mobile footer{margin:4px 0;background:none;padding:0 6px;min-height:24px}

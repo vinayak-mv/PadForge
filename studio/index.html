@@ -46,17 +46,16 @@
    <output id="receivedKeys">Neutral</output>
   </article>
   <article id="keymapPanel">
-   <div class="row"><h1>Keymaps <span id="count"></span></h1><button id="create">＋ New</button></div>
+   <div class="row keymap-heading">
+    <h1>Keymaps <span id="count"></span></h1>
+    <div id="keymapActions"><button id="create" data-icon="Plus">New</button></div>
+   </div>
    <div id="filters"></div>
    <div id="cards"></div>
-   <button id="loadFile" data-icon="Import">Import keymap</button>
+   <button id="loadFile" data-icon="Import"><span id="importLabel">Import keymap</span></button>
   </article>
  </div>
  <div class="surface">
-  <div id="simulationHelp">
-   <div><h1>Simulation</h1><p>Try the controls and see their mapped outputs.</p></div>
-   <button id="expandController" data-icon="Gamepad">Full screen</button>
-  </div>
   <div id="toolbar">
    <button id="back" aria-label="Keymaps" data-icon="Back"></button>
    <select id="preset" aria-label="Controller layout"></select>

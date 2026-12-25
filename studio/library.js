@@ -1,12 +1,18 @@
 // Device preferences stay local. Keymap orientation travels with the exported file.
-const mobile=!!phone||location.search.includes('mobile')
+const previewParams=new URLSearchParams(location.search)
+const mobile=!!phone||previewParams.has('mobile')
 const themes={light:'Light mint',dark:'Dark teal',oled:'OLED Black'}
 let home=mobile,filter='All',host=null,checking=0
-let view=mobile?'connection':'keymaps',preference='theme'
+let view=mobile&&(phone||previewParams.get('view')!=='keymaps')?'connection':'keymaps',preference='theme'
 let theme=localStorage.getItem('padforge.theme')||'light'
 document.body.classList.toggle('mobile',mobile)
-// Match the tab order to the visual order on handheld screens.
-if(mobile)$('workspace').after($('tabs'))
+if(mobile){
+  // Match the tab order to the visual order on handheld screens.
+  $('tabs').querySelector('[data-view="simulation"]').remove()
+  $('workspace').after($('tabs'))
+  $('keymapActions').prepend($('loadFile'))
+  $('importLabel').textContent='Import'
+}
 function glyph(name){
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
   svg.setAttribute('viewBox','0 0 24 24')
@@ -111,37 +117,68 @@ function category(l){
   const desktop=bindings.filter(k=>Engine.targets.indexOf(k)>=Engine.targets.indexOf('Mouse X')).length
   return desktop===bindings.length?'Desktop':desktop?'Hybrid':'Gamepad'
 }
+function keymapThumbnail(layout){
+  const thumbnail=document.createElement('span')
+  thumbnail.className='map-thumbnail'
+  thumbnail.setAttribute('aria-hidden','true')
+  const outline=document.createElement('span')
+  outline.className='map-outline'
+  outline.classList.toggle('vertical',layout.orientation==='portrait')
+  for(const control of layout.controls){
+    const key=document.createElement('span')
+    key.className='map-key'
+    key.dataset.kind=control.kind
+    if(control.kind==='Wheel')key.append(glyph('Steering'))
+    if(control.label===control.bind&&['A','B','X','Y'].includes(control.bind))key.classList.add('round')
+    place(key,control)
+    outline.append(key)
+  }
+  thumbnail.append(outline)
+  return thumbnail
+}
 function library(){
   $('count').textContent=layouts.length
-  $('filters').replaceChildren()
-  $('cards').replaceChildren()
-  for(const type of new Set(['All',...layouts.map(category)])){
-    const b=button(type,()=>{filter=type;library()})
-    b.classList.toggle('primary',filter===type)
-    $('filters').append(b)
+  const categories=['All',...new Set(layouts.map(category))]
+  if(!categories.includes(filter))filter='All'
+  const filters=$('filters')
+  if([...filters.children].map(b=>b.textContent).join('|')!==categories.join('|')){
+    filters.replaceChildren(...categories.map(type=>button(type,()=>{filter=type;library()})))
   }
+  for(const b of filters.children)b.setAttribute('aria-pressed',String(b.textContent===filter))
+  $('cards').replaceChildren()
   layouts.forEach((l,i)=>{
     const type=category(l)
     if(filter!=='All'&&filter!==type)return
     const b=button('',()=>openMap(i))
     b.classList.toggle('current',i===index)
-    if(i===index&&!mobile)b.setAttribute('aria-current','true')
+    const name=document.createElement('b'),meta=document.createElement('small')
+    name.textContent=l.name
+    const orientation=l.orientation==='portrait'?'Portrait':'Landscape'
+    if(mobile){
+      const count=l.controls.length
+      meta.textContent=orientation+' · '+count+(count===1?' control':' controls')
+      const indicator=glyph('Back')
+      indicator.classList.add('map-chevron')
+      b.append(keymapThumbnail(l),name,meta,indicator)
+      $('cards').append(b)
+      return
+    }
+    if(i===index)b.setAttribute('aria-current','true')
     const tile=document.createElement('i')
     tile.append(glyph({Racing:'Steering',Gamepad:'Gamepad',Desktop:'Monitor',Hybrid:'Keyboard'}[type]))
     if(type==='Hybrid')tile.className='warm'
-    const name=document.createElement('b'),meta=document.createElement('small'),size=document.createElement('code')
-    name.textContent=l.name
-    meta.textContent=type+' · '+(l.orientation==='portrait'?'Portrait':'Landscape')
-    size.textContent=l.controls.length+(mobile?' keys':'')
+    const size=document.createElement('code')
+    meta.textContent=type+' · '+orientation
+    size.textContent=l.controls.length
     b.append(tile,name,meta,size)
     $('cards').append(b)
   })
 }
-function openMap(i,nextView='keymaps'){
+function openMap(i){
   if(checking)forget()
   reset()
   home=false
-  view=nextView
+  view='keymaps'
   index=i;selected=0;center=NaN
   editing=!mobile
   render()
@@ -174,13 +211,12 @@ function shell(){
   $('empty').textContent=editing?'Add a key to begin.':'Switch to Edit to change controls.'
   $('add').hidden=!editing
   syncPaddles()
-  if(home||!mobile)library()
+  if(!mobile||(home&&view==='keymaps'))library()
 }
 $('back').onclick=()=>{
   filter='All'
-  setView(view==='simulation'?'simulation':'keymaps')
+  setView('keymaps')
 }
-$('expandController').onclick=()=>openMap(index,'simulation')
 window.goBack=()=>{
   const modal=document.querySelector('dialog[open]')
   if(modal)modal.close()
