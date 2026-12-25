@@ -129,9 +129,13 @@
     <label>Input device<select id="micInput"><option value="0">System default</option></select></label>
     <label id="secondMicRow" hidden>Second input<select id="micSecondInput"><option value="0">None</option></select></label>
     <label id="micChannelRow">Channels<select id="micChannelCount">
-     <option value="0">Automatic</option><option value="2">2 indexed channels</option><option value="4">4 indexed channels</option>
+     <option value="AUTO">Automatic</option><option value="STEREO">Stereo</option>
+     <option value="INDEXED_2">2 indexed channels</option><option value="INDEXED_4">4 indexed channels</option>
     </select></label>
-    <label>Recording mode<select id="micSource"><option value="raw">Unprocessed</option><option value="standard">Standard</option></select></label>
+    <label>Recording mode<select id="micSource">
+     <option value="RAW">Unprocessed</option><option value="STANDARD">Standard</option>
+     <option value="MIC">Mic</option><option value="CAMCORDER">Camcorder</option>
+    </select></label>
     <small id="micRouted"></small>
     <div id="meters"></div>
     <div class="mic-actions">

@@ -278,14 +278,14 @@ const microphoneActions={stopMic:'stop',calibratePaddles:'grip',testPaddles:'tes
 for(const [id,action] of Object.entries(microphoneActions))$(id).onclick=()=>phone?.micAction?.(action)
 $('startMeters').onclick=()=>{
   const second=Number($('micSecondInput').value)
-  phone?.configureMicInput?.(Number($('micInput').value),$('micSource').value==='raw',second,
-    second?0:Number($('micChannelCount').value))
+  phone?.configureMicInput?.(Number($('micInput').value),$('micSource').value,second,
+    second?'AUTO':$('micChannelCount').value)
   phone?.micAction?.('meters')
 }
 $('tryOneStream').onclick=()=>{
   $('micInput').value='0'
   updateSecondMic('0')
-  $('micChannelCount').value='2'
+  $('micChannelCount').value='STEREO'
   $('startMeters').click()
 }
 for(const id of ['micInput','micSecondInput','micSource','micChannelCount'])$(id).onchange=()=>{
@@ -313,11 +313,11 @@ function updateSecondMic(selected=$('micSecondInput').value){
   $('secondMicRow').hidden=choices.length===0
   $('micChannelRow').hidden=second.value!=='0'
 }
-window.micInputs=(devices,preferred,raw=true,preferredSecond=0)=>{
+window.micInputs=(devices,preferred,source='RAW',preferredSecond=0)=>{
   const field=$('micInput')
   const previous=micInputInitialized?field.value:String(preferred)
   const second=micInputInitialized?$('micSecondInput').value:String(preferredSecond)
-  if(!micInputInitialized)$('micSource').value=raw?'raw':'standard'
+  if(!micInputInitialized)$('micSource').value=source
   micInputInitialized=true
   micDevices=devices
   field.replaceChildren(new Option('System default','0'),...devices.map(device=>new Option(device.name,String(device.id))))

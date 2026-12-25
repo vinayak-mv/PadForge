@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.SharedPreferences
 import android.media.AudioDeviceInfo
 import android.media.AudioRecord
-import android.media.MediaRecorder
 import android.os.SystemClock
 import java.util.concurrent.Executors
 import kotlin.math.*
@@ -41,8 +40,8 @@ internal class AcousticPaddles(
     @Volatile private var selectedMapping = Mapping(-1, -1)
     @Volatile private var selectedDeviceId = 0
     @Volatile private var secondDeviceId = 0
-    @Volatile private var rawInput = true
-    @Volatile private var indexedChannels = 0
+    @Volatile private var source = PaddleInputs.Source.RAW
+    @Volatile private var channelFormat = PaddleInputs.Channels.AUTO
 
     fun mute(duration: Long) { muteUntil = SystemClock.elapsedRealtime() + duration }
     fun stop() {
@@ -53,18 +52,18 @@ internal class AcousticPaddles(
     }
     fun close() { stop(); worker.shutdown() }
     fun listen() = start(Mode.PLAY)
-    fun configureInput(id: Int, secondId: Int, raw: Boolean, channelCount: Int) {
+    fun configureInput(id: Int, secondId: Int, source: String, channelFormat: String) {
         stop()
         selectedDeviceId = id
         secondDeviceId = secondId
-        rawInput = raw
-        indexedChannels = if (channelCount == 2 || channelCount == 4) channelCount else 0
+        this.source = PaddleInputs.Source.entries.firstOrNull { it.name == source } ?: PaddleInputs.Source.RAW
+        this.channelFormat = PaddleInputs.Channels.entries.firstOrNull { it.name == channelFormat } ?: PaddleInputs.Channels.AUTO
     }
     fun mapChannels(left: Int, right: Int) { selectedMapping = Mapping(left, right) }
     fun preferredDeviceId(position: Int = 0): Int =
-        profile()?.routes?.getOrNull(position)?.let(inputs::resolve)?.id ?: 0
+        profile()?.routes?.getOrNull(position)?.takeUnless { it.systemDefault }?.let(inputs::resolve)?.id ?: 0
 
-    fun prefersRawInput() = profile()?.routes?.firstOrNull()?.format?.source != MediaRecorder.AudioSource.DEFAULT
+    fun preferredSource() = PaddleInputs.Source.fromAudioSource(profile()?.routes?.firstOrNull()?.format?.source)
 
     fun action(action: String) {
         when (action) {
@@ -97,20 +96,21 @@ internal class AcousticPaddles(
             preferences.getInt("$prefix-mask", 0)
         )
         if (format.count !in 1..8 || format.source < 0) return null
-        return PaddleInputs.Route(identity, preferences.getInt("$prefix-route-id", 0), format)
+        return PaddleInputs.Route(identity, preferences.getInt("$prefix-route-id", 0), format,
+            preferences.getBoolean("$prefix-system-default", false))
     }
 
     private fun start(mode: Mode) {
         val current = ++generation
         val deviceId = selectedDeviceId
         val secondId = secondDeviceId
-        val raw = rawInput
-        val channelCount = indexedChannels
+        val source = source
+        val channelFormat = channelFormat
         requestGrip = false
         stage(0)
         worker.execute {
             if (current != generation) return@execute
-            runCatching { capture(current, mode, deviceId, secondId, raw, channelCount) }.onFailure { failure ->
+            runCatching { capture(current, mode, deviceId, secondId, source, channelFormat) }.onFailure { failure ->
                 if (current == generation) {
                     channels(emptyList(), "")
                     stage(if (mode == Mode.SETUP && secondId != 0) 4 else 0)
@@ -121,7 +121,10 @@ internal class AcousticPaddles(
     }
 
     @SuppressLint("MissingPermission")
-    private fun capture(current: Int, mode: Mode, deviceId: Int, secondId: Int, raw: Boolean, channelCount: Int) {
+    private fun capture(
+        current: Int, mode: Mode, deviceId: Int, secondId: Int,
+        source: PaddleInputs.Source, channelFormat: PaddleInputs.Channels
+    ) {
         val saved = if (mode == Mode.SETUP) null else profile()
         if (mode != Mode.SETUP && saved == null) {
             status("Map two microphone channels and calibrate the paddles first.")
@@ -142,17 +145,15 @@ internal class AcousticPaddles(
         }
 
         val captures = mutableListOf<PaddleInputs.Capture>()
+        val systemDefault = saved?.routes?.first()?.systemDefault ?: (deviceId == 0)
         try {
             for ((position, device) in requested.withIndex()) {
-                val format = saved?.routes?.get(position)?.format ?: when {
-                    dual -> inputs.monoFormat(raw)
-                    channelCount != 0 -> inputs.indexedFormat(raw, channelCount)
-                    else -> null
-                }
-                captures.add(runCatching { inputs.open(device, format, raw) }.getOrElse {
+                val format = saved?.routes?.get(position)?.format ?: inputs.format(source, channelFormat, dual)
+                val preferred = if (systemDefault) null else device
+                captures.add(runCatching { inputs.open(preferred, format, source) }.getOrElse {
                     if (dual) throw InputUnavailable("Android could not open both microphone inputs together.")
-                    if (mode == Mode.SETUP && channelCount != 0) {
-                        throw InputUnavailable("Android could not open $channelCount indexed channels. Try another channel count, input, or recording mode.")
+                    if (mode == Mode.SETUP && format != null) {
+                        throw InputUnavailable("Android could not open this channel format. Try another format, input, or recording mode.")
                     }
                     throw it
                 })
@@ -191,19 +192,19 @@ internal class AcousticPaddles(
                 }
             }
             val count = channelStart
-            val routes = active.map { PaddleInputs.Route(inputs.identity(it.device), it.device.id, it.capture.format) }
+            val routes = active.map { PaddleInputs.Route(inputs.identity(it.device), it.device.id, it.capture.format, systemDefault) }
             if (mode == Mode.SETUP) selectedMapping = Mapping(-1, -1)
             if (mode != Mode.PLAY) {
                 val labels = active.flatMap { input ->
                     val labels = inputs.channelLabels(input.recorder)
                     if (dual) labels.map { "${inputs.label(input.device)} / $it" } else labels
                 }
-                channels(labels, active.joinToString(" + ") { inputs.label(it.device) })
+                channels(labels, active.joinToString(" + ") { "${inputs.label(it.device)} · ${inputs.describe(it.capture)}" })
             }
             if (mode == Mode.SETUP) {
                 stage(if (count >= 2) 1 else 0)
                 status(if (count >= 2) "Gently blow near each mic and watch which meter responds. Assign a different channel to each side."
-                    else "Android returned one channel. Try indexed channels, a different input, or another recording mode.")
+                    else "Android returned one channel. Try Stereo, a different input, or another recording mode.")
             } else if (mode == Mode.TEST) {
                 status("Test mode. Adjust your grip and tap each side. The PC receives no paddle input.")
             }
@@ -253,10 +254,15 @@ internal class AcousticPaddles(
                     lastRouteCheck = now
                     checkRoutes(active)
                 }
-                if (mode != Mode.PLAY && now - lastMeter >= 75) {
-                    lastMeter = now
-                    for (channel in 0 until count) meterValues[channel] = meter(sqrt(energy[channel]))
-                    levels(meterValues)
+                if (mode != Mode.PLAY) {
+                    for (channel in 0 until count) {
+                        meterValues[channel] = max(meterValues[channel], meter(sqrt(energy[channel])))
+                    }
+                    if (now - lastMeter >= 75) {
+                        lastMeter = now
+                        levels(meterValues)
+                        meterValues.fill(0)
+                    }
                 }
 
                 if (mode == Mode.SETUP && requestGrip) {
@@ -381,6 +387,7 @@ internal class AcousticPaddles(
                 .putInt("$prefix-source", route.format.source)
                 .putInt("$prefix-count", route.format.count)
                 .putInt("$prefix-mask", route.format.indexMask)
+                .putBoolean("$prefix-system-default", route.systemDefault)
         }
         if (routes.size == 1) editor.remove("tap-v3-second-route")
         editor
