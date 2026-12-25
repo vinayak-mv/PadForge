@@ -49,7 +49,7 @@ jobs:
           Copy-Item target/vigem-build/Release/ViGEmClient.dll target/release/
           Copy-Item target/vigem-src/LICENSE target/release/ViGEmClient-LICENSE.txt
           Copy-Item target/qr/node_modules/qrcode-generator/qrcode.js target/release/
-          Invoke-WebRequest https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/master/LICENSE -OutFile target/release/qrcode-LICENSE.txt
+          Copy-Item licenses/qrcode-generator.txt target/release/qrcode-LICENSE.txt
           $dll = [System.Runtime.InteropServices.NativeLibrary]::Load((Resolve-Path target/release/ViGEmClient.dll).Path)
           try {
             foreach ($name in 'vigem_alloc','vigem_connect','vigem_target_x360_alloc','vigem_target_add','vigem_target_x360_update','vigem_target_x360_register_notification') {
