@@ -313,26 +313,56 @@ function updateSecondMic(selected=$('micSecondInput').value){
   $('secondMicRow').hidden=choices.length===0
   $('micChannelRow').hidden=second.value!=='0'
 }
-window.micInputs=(devices,preferred,source='RAW',preferredSecond=0)=>{
+window.micInputs=(devices,preferred,source='RAW',preferredSecond=0,channelFormat='AUTO')=>{
   const field=$('micInput')
   const previous=micInputInitialized?field.value:String(preferred)
   const second=micInputInitialized?$('micSecondInput').value:String(preferredSecond)
-  if(!micInputInitialized)$('micSource').value=source
+  if(!micInputInitialized){
+    $('micSource').value=source
+    $('micChannelCount').value=channelFormat
+  }
   micInputInitialized=true
   micDevices=devices
   field.replaceChildren(new Option('System default','0'),...devices.map(device=>new Option(device.name,String(device.id))))
   field.value=[...field.options].some(option=>option.value===previous)?previous:'0'
   updateSecondMic(second)
 }
-window.micChannels=(labels,route)=>{
+window.micChannels=(labels,route,gains=[])=>{
   $('micRouted').textContent=route?route+' · '+labels.length+(labels.length===1?' channel':' channels'):''
   $('meters').replaceChildren()
-  for(const name of labels){
-    const row=document.createElement('label'),meter=document.createElement('meter')
+  for(const [index,name] of labels.entries()){
+    const channel=document.createElement('div')
+    const row=document.createElement('div'),meter=document.createElement('meter')
+    row.className='mic-meter-row'
+    meter.setAttribute('aria-label',name+' level')
     meter.max=100
     meter.value=0
     row.append(name,meter)
-    $('meters').append(row)
+    channel.append(row)
+    if(labels.length>1&&phone?.setMicGain){
+      const gainRow=document.createElement('div'),gain=document.createElement('input')
+      const value=document.createElement('output')
+      gainRow.className='mic-gain'
+      gain.type='range'
+      gain.min=-12
+      gain.max=12
+      gain.step=1
+      gain.value=gains[index]??0
+      gain.setAttribute('aria-label',name+' gain')
+      const updateGain=()=>{
+        const db=Number(gain.value)
+        value.textContent=(db>0?'+':'')+db+' dB'
+        gain.setAttribute('aria-valuetext',value.textContent)
+      }
+      updateGain()
+      gain.oninput=()=>{
+        updateGain()
+        phone.setMicGain(index,Number(gain.value))
+      }
+      gainRow.append('Gain',gain,value)
+      channel.append(gainRow)
+    }
+    $('meters').append(channel)
   }
   for(const field of ['micMapLeft','micMapRight'])$(field).replaceChildren(
     new Option('Choose channel','-1'),...labels.map((label,index)=>new Option(label,String(index)))
@@ -347,6 +377,9 @@ function updateMicMapping(){
   const left=Number($('micMapLeft').value||-1),right=Number($('micMapRight').value||-1)
   $('micMapLeft').disabled=$('micMapRight').disabled=micStage!==1
   $('calibratePaddles').disabled=micStage!==1||left<0||right<0||left===right
+  const gainControls=$('meters').querySelectorAll('.mic-gain input')
+  for(const gain of gainControls)gain.disabled=micStage!==1
+  $('micGainHelp').hidden=micStage!==1||gainControls.length===0
   if(micStage===1)phone?.mapMicChannels?.(left,right)
 }
 for(const field of ['micMapLeft','micMapRight'])$(field).onchange=updateMicMapping

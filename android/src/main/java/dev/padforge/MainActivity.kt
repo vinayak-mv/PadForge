@@ -53,7 +53,7 @@ class MainActivity : Activity(), SensorEventListener {
         AcousticPaddles(paddleInputs, getPreferences(MODE_PRIVATE),
             { message -> call("paddleStatus", JSONObject.quote(message)) },
             { side -> call("frameTap", side.toString()) },
-            { channels, route -> call("micChannels", "${JSONArray(channels)},${JSONObject.quote(route)}") },
+            { channels, route, gains -> call("micChannels", "${JSONArray(channels)},${JSONObject.quote(route)},${JSONArray(gains)}") },
             { levels -> call("micLevels", levels.joinToString(",", "[", "]")) },
             { stage -> call("micStage", stage.toString()) })
     }
@@ -134,13 +134,17 @@ class MainActivity : Activity(), SensorEventListener {
             for (device in paddleInputs.devices()) {
                 devices.put(JSONObject().put("id", device.id).put("name", paddleInputs.label(device)))
             }
-            call("micInputs", "$devices,${paddles.preferredDeviceId()},${JSONObject.quote(paddles.preferredSource().name)},${paddles.preferredDeviceId(1)}")
+            call("micInputs", "$devices,${paddles.preferredDeviceId()},${JSONObject.quote(paddles.preferredSource().name)}," +
+                "${paddles.preferredDeviceId(1)},${JSONObject.quote(paddles.preferredChannelFormat().name)}")
         }
         @JavascriptInterface fun configureMicInput(id: Int, source: String, secondId: Int, channelFormat: String) = runOnUiThread {
             paddles.configureInput(id, secondId, source, channelFormat)
         }
         @JavascriptInterface fun mapMicChannels(left: Int, right: Int) {
             paddles.mapChannels(left, right)
+        }
+        @JavascriptInterface fun setMicGain(channel: Int, decibels: Int) {
+            paddles.setChannelGain(channel, decibels)
         }
         @JavascriptInterface fun listenPaddles(enabled: Boolean) = runOnUiThread {
             if (!enabled || !active) paddles.stop()

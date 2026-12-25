@@ -13,7 +13,7 @@ internal class AcousticPaddles(
     private val preferences: SharedPreferences,
     private val status: (String) -> Unit,
     private val tap: (Int) -> Unit,
-    private val channels: (List<String>, String) -> Unit,
+    private val channels: (List<String>, String, List<Int>) -> Unit,
     private val levels: (IntArray) -> Unit,
     private val stage: (Int) -> Unit
 ) {
@@ -22,8 +22,12 @@ internal class AcousticPaddles(
         fun valid(count: Int) = left in 0 until count && right in 0 until count && left != right
     }
     private data class Sample(val level: Double, val balance: Double, val sharpness: Double)
+    private class ChannelGains(val decibels: List<Int>) {
+        val power = DoubleArray(decibels.size) { 10.0.pow(decibels[it] / 10.0) }
+    }
+
     private data class Profile(
-        val routes: List<PaddleInputs.Route>, val mapping: Mapping,
+        val routes: List<PaddleInputs.Route>, val mapping: Mapping, val gains: ChannelGains,
         val left: Double, val right: Double, val minimum: Double, val sharpness: Double
     )
     private data class ActiveInput(val capture: PaddleInputs.Capture, val device: AudioDeviceInfo, val channelStart: Int) {
@@ -38,6 +42,7 @@ internal class AcousticPaddles(
     @Volatile private var muteUntil = 0L
     @Volatile private var requestGrip = false
     @Volatile private var selectedMapping = Mapping(-1, -1)
+    @Volatile private var setupGains = ChannelGains(emptyList())
     @Volatile private var selectedDeviceId = 0
     @Volatile private var secondDeviceId = 0
     @Volatile private var source = PaddleInputs.Source.RAW
@@ -47,7 +52,7 @@ internal class AcousticPaddles(
     fun stop() {
         generation++
         requestGrip = false
-        channels(emptyList(), "")
+        channels(emptyList(), "", emptyList())
         stage(0)
     }
     fun close() { stop(); worker.shutdown() }
@@ -60,10 +65,27 @@ internal class AcousticPaddles(
         this.channelFormat = PaddleInputs.Channels.entries.firstOrNull { it.name == channelFormat } ?: PaddleInputs.Channels.AUTO
     }
     fun mapChannels(left: Int, right: Int) { selectedMapping = Mapping(left, right) }
+
+    fun setChannelGain(channel: Int, decibels: Int) {
+        val previous = setupGains.decibels
+        if (channel !in previous.indices || decibels !in -12..12 || previous[channel] == decibels) return
+        setupGains = ChannelGains(previous.mapIndexed { index, gain -> if (index == channel) decibels else gain })
+    }
+
     fun preferredDeviceId(position: Int = 0): Int =
         profile()?.routes?.getOrNull(position)?.takeUnless { it.systemDefault }?.let(inputs::resolve)?.id ?: 0
 
     fun preferredSource() = PaddleInputs.Source.fromAudioSource(profile()?.routes?.firstOrNull()?.format?.source)
+
+    fun preferredChannelFormat(): PaddleInputs.Channels {
+        val format = profile()?.routes?.singleOrNull()?.format
+        return when (format?.indexMask) {
+            0 -> PaddleInputs.Channels.STEREO
+            0b11 -> PaddleInputs.Channels.INDEXED_2
+            0b1111 -> PaddleInputs.Channels.INDEXED_4
+            else -> PaddleInputs.Channels.AUTO
+        }
+    }
 
     fun action(action: String) {
         when (action) {
@@ -86,7 +108,8 @@ internal class AcousticPaddles(
         val count = routes.sumOf { it.format.count }
         if (!mapping.valid(count) || count !in 2..8 ||
             listOf(left, right, minimum, sharpness).any { !it.isFinite() }) return null
-        return Profile(routes, mapping, left, right, minimum, sharpness)
+        val gains = ChannelGains(List(count) { preferences.getInt("tap-v3-gain-$it", 0).coerceIn(-12, 12) })
+        return Profile(routes, mapping, gains, left, right, minimum, sharpness)
     }
 
     private fun readRoute(prefix: String): PaddleInputs.Route? {
@@ -112,7 +135,7 @@ internal class AcousticPaddles(
             if (current != generation) return@execute
             runCatching { capture(current, mode, deviceId, secondId, source, channelFormat) }.onFailure { failure ->
                 if (current == generation) {
-                    channels(emptyList(), "")
+                    channels(emptyList(), "", emptyList())
                     stage(if (mode == Mode.SETUP && secondId != 0) 4 else 0)
                     status((failure as? InputUnavailable)?.message ?: "Could not record from the selected input. Try another input or use the on-screen paddles.")
                 }
@@ -125,7 +148,8 @@ internal class AcousticPaddles(
         current: Int, mode: Mode, deviceId: Int, secondId: Int,
         source: PaddleInputs.Source, channelFormat: PaddleInputs.Channels
     ) {
-        val saved = if (mode == Mode.SETUP) null else profile()
+        val previousProfile = profile()
+        val saved = previousProfile.takeUnless { mode == Mode.SETUP }
         if (mode != Mode.SETUP && saved == null) {
             status("Map two microphone channels and calibrate the paddles first.")
             return
@@ -193,13 +217,18 @@ internal class AcousticPaddles(
             }
             val count = channelStart
             val routes = active.map { PaddleInputs.Route(inputs.identity(it.device), it.device.id, it.capture.format, systemDefault) }
-            if (mode == Mode.SETUP) selectedMapping = Mapping(-1, -1)
+            val initialGains = previousProfile?.takeIf { it.routes == routes }?.gains ?: ChannelGains(List(count) { 0 })
+            if (mode == Mode.SETUP) {
+                selectedMapping = Mapping(-1, -1)
+                setupGains = initialGains
+            }
             if (mode != Mode.PLAY) {
                 val labels = active.flatMap { input ->
                     val labels = inputs.channelLabels(input.recorder)
                     if (dual) labels.map { "${inputs.label(input.device)} / $it" } else labels
                 }
-                channels(labels, active.joinToString(" + ") { "${inputs.label(it.device)} · ${inputs.describe(it.capture)}" })
+                channels(labels, active.joinToString(" + ") { "${inputs.label(it.device)} · ${inputs.describe(it.capture)}" },
+                    (saved?.gains ?: initialGains).decibels)
             }
             if (mode == Mode.SETUP) {
                 stage(if (count >= 2) 1 else 0)
@@ -216,6 +245,7 @@ internal class AcousticPaddles(
             val left = mutableListOf<Sample>()
             val right = mutableListOf<Sample>()
             var calibration: Mapping? = null
+            var calibrationGains: ChannelGains? = null
             var floor = 30.0
             var previous = 30.0
             var lastTap = SystemClock.elapsedRealtime()
@@ -254,6 +284,12 @@ internal class AcousticPaddles(
                     lastRouteCheck = now
                     checkRoutes(active)
                 }
+                // Apply amplitude gain to squared measurements without clipping the samples.
+                val gains = saved?.gains ?: calibrationGains ?: setupGains
+                for (channel in 0 until count) {
+                    energy[channel] *= gains.power[channel]
+                    edges[channel] *= gains.power[channel]
+                }
                 if (mode != Mode.PLAY) {
                     for (channel in 0 until count) {
                         meterValues[channel] = max(meterValues[channel], meter(sqrt(energy[channel])))
@@ -273,6 +309,7 @@ internal class AcousticPaddles(
                         continue
                     }
                     calibration = pair
+                    calibrationGains = gains
                     left.clear()
                     right.clear()
                     floor = 30.0
@@ -309,6 +346,7 @@ internal class AcousticPaddles(
                     }
                     if (now >= tapUntil) {
                         calibration = null
+                        calibrationGains = null
                         stage(1)
                         status("Calibration timed out. Check the selected meters and try again.")
                         continue
@@ -325,10 +363,11 @@ internal class AcousticPaddles(
                         status("Right frame · ${right.size} / 5")
                         if (right.size == 5) {
                             calibration = null
-                            val valid = saveCalibration(routes, mapping, left, right, gripPeak)
+                            calibrationGains = null
+                            val valid = saveCalibration(routes, mapping, gains, left, right, gripPeak)
                             stage(1)
                             status(if (valid) "Calibration saved. Use Test taps to check both sides."
-                                else "The selected channels did not separate in the expected order. Check the mapping or try another input.")
+                                else "The selected channels did not separate in the expected order. Check the mapping and channel gains.")
                         }
                     }
                     continue
@@ -368,7 +407,7 @@ internal class AcousticPaddles(
     }
 
     private fun saveCalibration(
-        routes: List<PaddleInputs.Route>, mapping: Mapping,
+        routes: List<PaddleInputs.Route>, mapping: Mapping, gains: ChannelGains,
         left: List<Sample>, right: List<Sample>, gripPeak: Double
     ): Boolean {
         val l = left.map { it.balance }.sorted()[2]
@@ -390,6 +429,7 @@ internal class AcousticPaddles(
                 .putBoolean("$prefix-system-default", route.systemDefault)
         }
         if (routes.size == 1) editor.remove("tap-v3-second-route")
+        gains.decibels.forEachIndexed { channel, gain -> editor.putInt("tap-v3-gain-$channel", gain) }
         editor
             .putInt("tap-v3-channel-left", mapping.left).putInt("tap-v3-channel-right", mapping.right)
             .putFloat("tap-v3-left", l.toFloat()).putFloat("tap-v3-right", r.toFloat())

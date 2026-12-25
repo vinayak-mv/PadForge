@@ -27,6 +27,8 @@ If a camera app can record stereo on the phone, start with **System default → 
 
 Audio samples are processed locally and discarded. Some phones duplicate a mixed signal across multiple channels, so two meters still need to pass calibration. A phone case, heavy game rumble or a change in grip can also affect detection. On-screen paddles are available as a fallback.
 
+If one microphone is quieter, adjust **Gain** under its live meter. Gains range from −12 to +12 dB and affect the meters immediately. Run **Grip and taps** after changing a gain so the new levels and tap thresholds are saved together for **Test taps** and gameplay.
+
 New and duplicated controls start unassigned. Assigning an output already in use offers to replace the old assignment. Replacement clears only the conflicting output, leaving the previous control and any other outputs in place. Existing keymaps retain their saved bindings until you edit them.
 
 ## Architecture and limits

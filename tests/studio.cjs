@@ -60,6 +60,7 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
         listMicInputs(){window.micInputs([{id:9,name:'Built-in microphone · input 9'},{id:10,name:'Built-in microphone · input 10'}],0)},
         configureMicInput(id,source,second,channels){window.micInputConfig=[id,source,second,channels]},
         mapMicChannels(left,right){window.micMapping=[left,right]},
+        setMicGain(channel,db){window.micGain=[channel,db]},
         finishTransfer(id, accepted){window.transfer={id,accepted}}, send(packet){
           window.lastPacket=packet
           window.linkStatus('Xbox connected')
@@ -158,11 +159,20 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     assert.equal(await page.locator('#micMapping').isVisible(),false)
     assert.equal(await page.locator('#calibratePaddles').isDisabled(),true)
     await page.evaluate(()=>{
-      window.micChannels(['Channel 1','Channel 2','Channel 3'],'USB input')
+      window.micChannels(['Channel 1','Channel 2','Channel 3'],'USB input',[0,-2,3])
       window.micStage(1)
       window.micLevels([65,22,40])
     })
     assert.equal(await page.locator('#meters meter').nth(2).getAttribute('value'),'40')
+    const thirdGain=page.getByRole('slider',{name:'Channel 3 gain'})
+    assert.equal(await thirdGain.inputValue(),'3')
+    assert.equal(await thirdGain.getAttribute('aria-valuetext'),'+3 dB')
+    await thirdGain.fill('5')
+    assert.deepEqual(await page.evaluate(()=>window.micGain),[2,5])
+    assert.equal(await thirdGain.getAttribute('aria-valuetext'),'+5 dB')
+    await page.evaluate(()=>window.micStage(2))
+    assert.equal(await thirdGain.isDisabled(),true)
+    await page.evaluate(()=>window.micStage(1))
     await page.selectOption('#micMapLeft','2')
     await page.selectOption('#micMapRight','2')
     assert.equal(await page.locator('#calibratePaddles').isDisabled(),true)
