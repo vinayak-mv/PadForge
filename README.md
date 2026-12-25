@@ -4,7 +4,7 @@ A local Wi-Fi controller for Windows x64 and Android 8+. This is an early hardwa
 
 ## Try the editor
 
-On Windows, launch **target/release/padforge.exe** to open the editor and Wi-Fi receiver in one window. It uses Microsoft Edge WebView2. You can also open **studio/index.html** for an offline editor preview. Choose a saved keymap on the left, drag controls in Edit, and set each binding, size, accent and icon in the inspector. Test mode shows local outputs. Use the connection panel to pair and unpair your phone. Received Input shows the last gamepad axes, buttons, mouse movement and keyboard keys received. Pause output lets you test the connection without sending controls to other apps. JSON export and import also work offline.
+On Windows, launch **target/release/padforge.exe** to open the editor and Wi-Fi receiver in one window. It uses Microsoft Edge WebView2. You can also open **studio/index.html** for an offline editor preview. Choose a saved keymap on the left, drag controls in Edit, and set each binding, size, accent and icon in the inspector. Test mode shows local outputs. Use **Connection** to pair and unpair your phone, **Keymaps** to edit, and **Simulation** to watch the gamepad axes, buttons, mouse movement and keyboard keys the receiver gets. **Settings** contains themes, recent device addresses and Android microphone setup. Pause output lets you test the connection without sending controls to other apps. JSON export and import also work offline.
 
 On Android the library stays in portrait. A keymap opens in landscape by default. Its settings button lets you save a different orientation, including in exported JSON. Back returns to the library. Choose Light mint, Dark teal or OLED Black from Appearance beside the PadForge logo. The theme is local to each device. OLED Black overrides custom background colors. Export a backup before clearing app data or changing APK signatures.
 
@@ -21,7 +21,11 @@ OLED mode dims during a held touch and draws black after five seconds by default
 
 ## Acoustic paddles
 
-Open an Android keymap's settings and select **Calibrate frame taps**. Grant microphone permission, hold the phone in the orientation you use when playing and tap each side of the frame five times when prompted. Set the left and right outputs, enable frame taps and close settings. The phone analyzes brief audio samples locally and discards them. Use a quiet room for calibration. Some phones duplicate or mix the microphone channels, and a case or game rumble can affect detection. If calibration fails or shifts are missed, use the on-screen paddles. Repeat calibration if you reverse your grip.
+On Android, open **Settings → Microphones** and start the meters. Select **First mic** and gently blow near one microphone. Select **Other mic** and repeat at the second microphone. PadForge checks that each microphone favors a different stereo channel. Keep the phone in the orientation you use when playing, select **Grip and taps**, and follow the prompts to sample normal grip movement and five taps on each side. Use **Test taps** to check for missed shifts or false triggers before enabling the paddles in a keymap's **Feedback** settings.
+
+Audio samples are processed locally and discarded. Some phones mix their microphones into one signal. A phone case, heavy game rumble or a change in grip can also affect detection. On-screen paddles are available on those devices.
+
+New and duplicated controls start unassigned. Assigning an output already in use offers to replace the old assignment. Replacement clears only the conflicting output, leaving the previous control and any other outputs in place. Existing keymaps retain their saved bindings until you edit them.
 
 ## Architecture and limits
 

@@ -59,6 +59,7 @@ if (!mobile && window.ipc) {
   window.desktopStatus = data => {
     const keyChanged = state?.secret !== data.secret
     state = data
+    if (data.peer) rememberDevice(data.peer)
     if (outputRequested === state.enabled) outputRequested = undefined
     $('hostState').textContent = data.error ? 'Offline' : data.peer ? 'Connected' : data.secret ? 'Ready' : 'Starting'
     $('hostName').textContent = data.peer || 'Windows receiver'

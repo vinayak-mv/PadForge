@@ -88,9 +88,10 @@ function options(id,values){
 }
 options('kind',kinds)
 options('icon',Object.keys(icons))
-for(const key of ['bind','secondary','paddleLeft','paddleRight',...directionFields])options(key,Engine.targets)
-options('extra',['',...Engine.targets])
-$('extra').options[0].textContent='None'
+for(const key of ['bind','secondary','extra','paddleLeft','paddleRight',...directionFields]){
+  options(key,['',...Engine.targets])
+  $(key).options[0].textContent='Unassigned'
+}
 function wake(){
   clearTimeout(dim);clearTimeout(black)
   document.body.classList.remove('dim','black')
@@ -157,6 +158,7 @@ function render(){
     label.textContent=c.label
     binding.textContent=c.kind==='D-pad'?'↑  ←  ↓  →':(['Stick','Touchpad'].includes(c.kind)?c.bind+' / '+c.secondary:[c.bind,...(c.extra||[])].join(' + '))
     binding.hidden=c.label.toLowerCase()===c.bind.toLowerCase()||c.w<=14
+    if(!binding.textContent)binding.textContent='Unassigned'
     el.append(label,binding,document.createElement('em'))
     place(el,c)
     pad.append(el)
@@ -280,7 +282,7 @@ window.addEventListener('orientationchange',()=>{
 })
 $('center').onclick=()=>{center=Number(phone.tilt())}
 $('test').onclick=()=>{editing=false;window.disarm()}
-$('edit').onclick=()=>{editing=true;window.disarm()}
+$('edit').onclick=()=>{view='keymaps';home=false;editing=true;window.disarm()}
 $('preset').onchange=e=>{
   const next=e.target.selectedIndex
   window.disarm()
@@ -295,25 +297,65 @@ $('live').onclick=()=>{
   $('pair').close()
   checkHost(ip,key)
 }
-for(const key of fields)$(key).onchange=()=>{
+function controlSlots(c){
+  const slot=(id,value,assign)=>({owner:c,id,value,assign,label:c.label})
+  if(c.kind==='D-pad'){
+    c.directions??=[...directions]
+    return directionFields.map((id,i)=>slot(id,c.directions[i],value=>{c.directions[i]=value}))
+  }
+  const slots=[
+    slot('bind',c.bind,value=>{c.bind=value}),
+    slot('extra',c.extra?.[0]||'',value=>{c.extra=value?[value]:[]})
+  ]
+  if(c.kind==='Stick'||c.kind==='Touchpad')slots.push(slot('secondary',c.secondary,value=>{c.secondary=value}))
+  return slots
+}
+function paddleSlots(){
+  const map=layout()
+  return ['paddleLeft','paddleRight'].map((id,i)=>({
+    owner:map,id,value:map[id],assign:value=>{map[id]=value},label:i?'Right frame tap':'Left frame tap'
+  }))
+}
+function activeSlots(){
+  return [...controls().flatMap(controlSlots),...(layout().paddles?paddleSlots():[])]
+}
+function bindingConflict(message,accept,restore){
+  const dialog=$('bindingConflict')
+  $('bindingMessage').textContent=message
+  dialog.returnValue='cancel'
+  dialog.onclose=()=>{if(dialog.returnValue==='cancel')restore()}
+  $('replaceBinding').onclick=()=>{
+    dialog.close('replace')
+    accept()
+  }
+  dialog.showModal()
+}
+function chooseBinding(slot,value,restore){
+  const clashes=value?activeSlots().filter(other=>other.value===value&&(other.owner!==slot.owner||other.id!==slot.id)):[]
+  const apply=()=>{
+    for(const clash of clashes)clash.assign('')
+    slot.assign(value)
+    persist()
+    render()
+    if($('options').open)for(const field of ['paddleLeft','paddleRight'])$(field).value=layout()[field]
+  }
+  if(clashes.length){
+    bindingConflict(value+' is assigned to '+[...new Set(clashes.map(clash=>clash.label))].join(', ')+'. Replace it here and clear the previous assignment?',apply,restore)
+  }else apply()
+}
+for(const key of ['bind','secondary','extra',...directionFields])$(key).onchange=()=>{
+  const slot=controlSlots(controls()[selected]).find(item=>item.id===key)
+  if(slot)chooseBinding(slot,$(key).value,()=>choose(selected))
+}
+for(const key of fields.filter(key=>!['bind','secondary'].includes(key)))$(key).onchange=()=>{
   const c=controls()[selected]
-  if(key==='kind'&&$('kind').value==='Touchpad'){
-    c.bind='Mouse X'
-    c.secondary='Mouse Y'
-    c.extra=[]
+  if(key==='kind'&&c.kind!==$(key).value){
+    if($(key).value==='D-pad')c.directions=['','','','']
+    if(c.kind==='D-pad'){c.bind='';c.extra=[]}
+    if(!['Stick','Touchpad'].includes(c.kind))c.secondary=''
   }
   c[key]=['w','h'].includes(key)?Number($(key).value):$(key).value
   c.x=Math.min(c.x,100-c.w);c.y=Math.min(c.y,100-c.h)
-  persist();render()
-}
-$('extra').onchange=()=>{
-  controls()[selected].extra=$('extra').value?[$('extra').value]:[]
-  persist();render()
-}
-for(const [i,id] of directionFields.entries())$(id).onchange=()=>{
-  const c=controls()[selected]
-  c.directions??=[...directions]
-  c.directions[i]=$(id).value
   persist();render()
 }
 for(const id of ['dead','curve'])$(id).onchange=()=>{
@@ -325,9 +367,11 @@ function add(c){
   if(controls().length>=64)return
   selected=controls().push(c)-1;persist();render()
 }
-$('add').onclick=()=>add(control('Button','New','A',40,8,20,18))
+$('add').onclick=()=>add(control('Button','New','',40,8,20,18,'None',lime,''))
 $('copy').onclick=()=>{
   const c=clone(controls()[selected])
+  c.bind='';c.secondary='';c.extra=[]
+  if(c.kind==='D-pad')c.directions=['','','','']
   c.x=c.x+5<=100-c.w?c.x+5:0
   c.y=c.y+6<=100-c.h?c.y+6:0
   add(c)
@@ -337,10 +381,36 @@ const settings=[...Object.keys(extras),'orientation','name','range','delay','inv
 $('settings').onclick=()=>{
   window.disarm()
   for(const k of settings)$(k)[$(k).type==='checkbox'?'checked':'value']=layout()[k]
+  tabs('option','layout')
   $('options').showModal()
   syncPaddles()
 }
-for(const k of settings)$(k).onchange=()=>{
+for(const key of ['paddleLeft','paddleRight'])$(key).onchange=()=>{
+  const slot=paddleSlots().find(entry=>entry.id===key)
+  chooseBinding(slot,$(key).value,()=>{$(key).value=slot.value})
+}
+$('paddles').onchange=()=>{
+  const enable=$('paddles').checked
+  const slots=paddleSlots()
+  const wanted=slots.filter(slot=>slot.value)
+  const targets=new Set(wanted.map(slot=>slot.value))
+  const clashes=controls().flatMap(controlSlots).filter(slot=>targets.has(slot.value))
+  const repeated=wanted.length!==targets.size
+  const apply=()=>{
+    if(enable){
+      for(const clash of clashes)clash.assign('')
+      if(repeated){slots[0].assign('');$('paddleLeft').value=''}
+    }
+    layout().paddles=enable
+    persist();render()
+  }
+  if(enable&&(clashes.length||repeated)){
+    const previous=[...new Set(clashes.map(clash=>clash.label))]
+    if(repeated)previous.push('Left frame tap')
+    bindingConflict('Enabling paddles will clear overlapping bindings on '+previous.join(', ')+'.',apply,()=>{$('paddles').checked=false})
+  }else apply()
+}
+for(const k of settings.filter(key=>!['paddles','paddleLeft','paddleRight'].includes(key)))$(k).onchange=()=>{
   const el=$(k)
   layout()[k]=el.type==='checkbox'?el.checked:el.type==='number'?Engine.clamp(Number(el.value),+el.min,+el.max):el.value.trim()||'Untitled'
   persist();render()
@@ -348,6 +418,7 @@ for(const k of settings)$(k).onchange=()=>{
 function append(l){
   $('options').close()
   home=false
+  view='keymaps'
   filter='All'
   normalizeLayout(l)
   index=layouts.push(l)-1;editing=true;selected=0;persist();render()
@@ -388,7 +459,7 @@ function receiveLayout(json){
        typeof l.haptic!=='boolean'||!Array.isArray(l.controls)||l.controls.length>64)throw Error()
     for(const c of l.controls){
       if(!kinds.includes(c.kind)||typeof c.label!=='string'||c.label.length>20||!color(c.color)||
-        !Object.keys(icons).includes(c.icon)||![c.bind,c.secondary].every(k=>Engine.targets.includes(k))||
+        !Object.keys(icons).includes(c.icon)||![c.bind,c.secondary].every(k=>(k===''||Engine.targets.includes(k)))||
         !between(c.w,5,100)||!between(c.h,8,100)||!between(c.x,0,100-c.w)||!between(c.y,0,100-c.h))throw Error()
       if(c.extra!==undefined&&(!Array.isArray(c.extra)||c.extra.length>1||!c.extra.every(k=>Engine.targets.includes(k))))throw Error()
       if(c.directions!==undefined&&(!Array.isArray(c.directions)||c.directions.length!==4||!c.directions.every(k=>Engine.targets.includes(k))))throw Error()

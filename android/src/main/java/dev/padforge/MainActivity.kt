@@ -10,7 +10,15 @@ import android.os.*
 import android.net.Uri
 import android.view.*
 import android.webkit.*
-import com.google.zxing.integration.android.IntentIntegrator
+import android.widget.Button
+import android.widget.FrameLayout
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.ResultPoint
+import com.journeyapps.barcodescanner.BarcodeCallback
+import com.journeyapps.barcodescanner.BarcodeResult
+import com.journeyapps.barcodescanner.CameraPreview
+import com.journeyapps.barcodescanner.DecoratedBarcodeView
+import com.journeyapps.barcodescanner.DefaultDecoderFactory
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.net.*
@@ -24,6 +32,10 @@ import kotlin.math.*
 
 class MainActivity : Activity(), SensorEventListener {
     private lateinit var web: WebView
+    private lateinit var root: FrameLayout
+    private var scanner: DecoratedBarcodeView? = null
+    private var scanOverlay: FrameLayout? = null
+    private var pendingMicAction: String? = null
     private val sensors by lazy { requireNotNull(getSystemService(SensorManager::class.java)) }
     private val motor by lazy { requireNotNull(getSystemService(Vibrator::class.java)) }
     private val worker = Executors.newSingleThreadExecutor()
@@ -37,13 +49,17 @@ class MainActivity : Activity(), SensorEventListener {
     private val paddles by lazy {
         AcousticPaddles(getPreferences(MODE_PRIVATE),
             { message -> call("paddleStatus", JSONObject.quote(message)) },
-            { side -> call("frameTap", side.toString()) })
+            { side -> call("frameTap", side.toString()) },
+            { left, right -> call("micLevels", "$left,$right") },
+            { stage -> call("micStage", stage.toString()) })
     }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         web = WebView(this)
-        setContentView(web)
+        root = FrameLayout(this)
+        root.addView(web, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -67,11 +83,6 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
-        val scan = IntentIntegrator.parseActivityResult(request, result, data)
-        if (scan != null) {
-            scan.contents?.let { call("scanResult", JSONObject.quote(it)) }
-            return
-        }
         if (request == 1) {
             upload?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data))
             upload = null
@@ -85,6 +96,10 @@ class MainActivity : Activity(), SensorEventListener {
 
     @Deprecated("WebView handles keymap navigation first")
     override fun onBackPressed() {
+        if (scanOverlay != null) {
+            closeScanner()
+            return
+        }
         web.evaluateJavascript("window.goBack?.()") { handled ->
             if (handled != "true") finish()
         }
@@ -92,13 +107,22 @@ class MainActivity : Activity(), SensorEventListener {
 
     inner class Bridge {
         @JavascriptInterface fun scan() = runOnUiThread {
-            IntentIntegrator(this@MainActivity).setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
-                .setBeepEnabled(false).initiateScan()
+            if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                openScanner()
+            } else requestPermissions(arrayOf(Manifest.permission.CAMERA), 4)
         }
-        @JavascriptInterface fun calibratePaddles() = runOnUiThread {
+        @JavascriptInterface fun micAction(action: String) = runOnUiThread {
+            if (action == "stop") {
+                pendingMicAction = null
+                paddles.stop()
+                return@runOnUiThread
+            }
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                paddles.calibrate()
-            } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
+                paddles.action(action)
+            } else {
+                pendingMicAction = action
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
+            }
         }
         @JavascriptInterface fun listenPaddles(enabled: Boolean) = runOnUiThread {
             if (!enabled || !active) paddles.stop()
@@ -153,7 +177,60 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grants: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grants)
-        if (requestCode == 3 && grants.firstOrNull() == PackageManager.PERMISSION_GRANTED) paddles.calibrate()
+        val allowed = grants.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        if (requestCode == 3) {
+            val action = pendingMicAction
+            pendingMicAction = null
+            if (allowed && action != null) paddles.action(action)
+            else if (!allowed) call("paddleStatus", JSONObject.quote("Microphone permission denied."))
+        } else if (requestCode == 4) {
+            if (allowed) openScanner() else scannerError("Camera permission denied. Use Enter IP to pair.")
+        }
+    }
+
+    private fun scannerError(message: String) {
+        closeScanner()
+        call("scanError", JSONObject.quote(message))
+    }
+    private fun openScanner() {
+        if (isFinishing || scanOverlay != null) return
+        runCatching {
+            val overlay = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+            scanOverlay = overlay
+            val view = DecoratedBarcodeView(this)
+            scanner = view
+            view.barcodeView.decoderFactory = DefaultDecoderFactory(listOf(BarcodeFormat.QR_CODE))
+            view.setStatusText("Scan the pairing code on PadForge Desktop")
+            view.barcodeView.addStateListener(object : CameraPreview.StateListener {
+                override fun previewSized() {}
+                override fun previewStarted() {}
+                override fun previewStopped() {}
+                override fun cameraClosed() {}
+                override fun cameraError(error: Exception) {
+                    if (scanner === view) scannerError("Camera unavailable. Use Enter IP to pair.")
+                }
+            })
+            view.decodeContinuous(object : BarcodeCallback {
+                override fun barcodeResult(result: BarcodeResult) {
+                    if (scanner !== view) return
+                    closeScanner()
+                    call("scanResult", JSONObject.quote(result.text))
+                }
+                override fun possibleResultPoints(points: List<ResultPoint>) {}
+            })
+            overlay.addView(view, FrameLayout.LayoutParams(-1, -1))
+            val cancel = Button(this).apply { text = "Cancel"; setOnClickListener { closeScanner() } }
+            overlay.addView(cancel, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
+            root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+            view.resume()
+        }.onFailure { scannerError("Could not start the camera. Use Enter IP to pair.") }
+    }
+    private fun closeScanner() {
+        val previous = scanner
+        scanner = null
+        runCatching { previous?.pause() }
+        scanOverlay?.let { root.removeView(it) }
+        scanOverlay = null
     }
 
     private fun call(name: String, args: String) = web.post {
@@ -284,6 +361,7 @@ class MainActivity : Activity(), SensorEventListener {
     }
     override fun onPause() {
         active = false
+        closeScanner()
         sensors.unregisterListener(this)
         worker.execute { closeLink() }
         paddles.stop()

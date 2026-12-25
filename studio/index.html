@@ -12,9 +12,13 @@
  <button id="appearance" aria-label="Appearance" data-icon="Tune"></button>
  <button id="sendFile" class="primary desktop" data-icon="Export">Export keymap</button>
 </header>
+<nav id="tabs" aria-label="Workspace">
+ <button data-view="connection">Connection</button><button data-view="keymaps">Keymaps</button>
+ <button data-view="simulation">Simulation</button><button data-view="settings">Settings</button>
+</nav>
 <div id="workspace">
- <nav id="library">
-  <article>
+ <div id="library">
+  <article id="connectionPanel">
    <div class="row"><strong id="hostTitle">Connection</strong><small id="hostState" class="chip">Local Wi-Fi</small></div>
    <div class="detail"><i data-icon="Monitor"></i><div><b id="hostName">Windows receiver</b><small id="hostText">Run padforge.exe on this PC</small></div></div>
    <div class="row">
@@ -32,13 +36,13 @@
    <div id="receivedAxes"></div>
    <output id="receivedKeys">Neutral</output>
   </article>
-  <article>
+  <article id="keymapPanel">
    <div class="row"><strong>Saved keymaps <span id="count"></span></strong><button id="create">＋ New</button></div>
    <div id="filters"></div>
    <div id="cards"></div>
    <button id="loadFile" data-icon="Import">Import keymap</button>
   </article>
- </nav>
+ </div>
  <div class="surface">
   <div id="toolbar">
    <button id="back" aria-label="Keymaps" data-icon="Back"></button>
@@ -54,6 +58,8 @@
  <div class="row"><strong>Inspector</strong><button id="add">＋ Add key</button></div>
  <p id="empty">Select Edit to change the controls.</p>
  <div id="fields">
+ <div class="tabs" aria-label="Inspector"><button data-inspector="binding">Binding</button><button data-inspector="appearance">Appearance</button></div>
+ <div data-inspector-panel="binding">
  <label>Type<select id="kind"></select></label>
  <label>Label<input id="label" maxlength="20"></label>
  <select hidden id="icon"></select>
@@ -66,28 +72,52 @@
  <label class="direction">Right<select id="right"></select></label>
  <label id="deadField">Deadzone %<input id="dead" type="number" min="0" max="60"></label>
  <label id="curveField">Response curve<input id="curve" type="number" min="0.4" max="3" step="0.1"></label>
+ </div><div data-inspector-panel="appearance" hidden>
  <div class="row">Button icon</div><div id="iconGrid"></div>
  <label>Width<input type="range" min="5" max="100" id="w"></label>
  <label>Height<input type="range" min="8" max="100" id="h"></label>
  <label>Accent<input type="color" id="color"></label>
+ </div>
  <div class="row"><button id="copy">Duplicate</button><button id="remove">Delete</button></div>
  </div>
  </aside>
+ <article id="preferences">
+  <div class="tabs" aria-label="Settings"><button data-preference="theme">Themes</button><button data-preference="devices">Saved devices</button><button id="micTab" data-preference="mic">Microphones</button></div>
+  <div data-preference-panel="theme"><div id="swatches"></div></div>
+  <div data-preference-panel="devices" hidden><p id="deviceHint"></p><div id="devices"></div></div>
+  <div data-preference-panel="mic" hidden>
+   <h2>Acoustic paddle setup</h2>
+   <div id="meters">
+    <label for="micLeft">Left channel <meter id="micLeft" min="0" max="100" value="0"></meter></label>
+    <label for="micRight">Right channel <meter id="micRight" min="0" max="100" value="0"></meter></label>
+   </div>
+   <div class="mic-actions">
+    <button id="startMeters">Start meters</button><button id="stopMic">Stop</button>
+    <button id="firstMic" disabled>First mic</button><button id="secondMic" disabled>Other mic</button>
+    <button id="calibratePaddles" disabled>Grip and taps</button><button id="testPaddles">Test taps</button>
+   </div>
+   <p id="paddleStatus" role="status">Start meters, then measure one microphone at a time.</p>
+  </div>
+ </article>
 </div>
-<dialog id="themes">
- <form method="dialog"><strong>Appearance</strong><button>Done</button></form>
- <div id="swatches"></div>
- <p>OLED Black keeps the controller background black. Adjust the hold-to-blackout timer in each keymap.</p>
+<dialog id="bindingConflict">
+ <form method="dialog"><strong>Binding already in use</strong><button value="cancel">Cancel</button></form>
+ <p id="bindingMessage"></p>
+ <button id="replaceBinding" class="primary">Replace binding</button>
 </dialog>
 <dialog id="options">
  <form method="dialog"><strong>Layout settings</strong><button>Done</button></form>
+ <div class="tabs" aria-label="Keymap settings sections"><button data-option="layout">Layout</button><button data-option="motion">Motion</button><button data-option="feedback">Feedback</button></div>
+ <div data-option-panel="layout">
  <label>Layout name<input id="name" maxlength="26"></label>
  <label>Orientation<select id="orientation"><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
+ </div><div data-option-panel="motion" hidden>
  <label>Full lock, degrees<input id="range" type="number" min="10" max="180"></label>
  <label>Gyro deadzone, degrees<input id="gyroDead" type="number" min="0" max="20"></label>
  <label>Gyro curve<input id="gyroCurve" type="number" min="0.4" max="3" step="0.1"></label>
  <label>Gyro smoothing %<input id="gyroSmooth" type="number" min="0" max="90"></label>
  <label>Invert steering<input id="invert" type="checkbox"></label>
+ </div><div data-option-panel="feedback" hidden>
  <label>Blackout delay, seconds<input id="delay" type="number" min="0" max="120"></label>
  <label>Touch feedback<input id="haptic" type="checkbox"></label>
  <label>Game rumble<input id="rumble" type="checkbox"></label>
@@ -97,9 +127,8 @@
   <label>Enable frame taps<input id="paddles" type="checkbox"></label>
   <label>Left frame tap<select id="paddleLeft"></select></label>
   <label>Right frame tap<select id="paddleRight"></select></label>
-  <button id="calibratePaddles" hidden>Calibrate frame taps</button>
-  <p id="paddleStatus" role="status"></p>
- </fieldset>
+  <button id="openMicSettings">Microphone setup</button>
+ </fieldset></div>
  <div class="row"><button id="newLayout">New layout</button><button id="restore">Reset</button></div>
  <div class="row"><button id="export">Export JSON</button><button id="import">Import JSON</button></div>
  <input type="file" hidden id="file" accept="application/json">

@@ -118,53 +118,93 @@ dialog .row button,#secret,#live{width:100%;min-height:42px}
 #swatches button{background:var(--bg);color:var(--text);border:1px solid var(--line);padding:16px;justify-content:flex-start;border-radius:16px}
 #swatches svg{color:var(--primary)}
 #swatches [aria-pressed=true]:after{content:'✓';margin-left:auto}
-@media(max-width:1000px){
- body:not(.mobile) #workspace{grid-template-columns:minmax(0,1fr) 225px;padding:12px}
- body:not(.mobile) nav{grid-column:1/-1;grid-row:2;grid-template-columns:1fr 2fr}
- body:not(.mobile) #cards{grid-template-columns:1fr 1fr}
+
+#tabs{display:flex;gap:6px;padding:7px 24px;border-bottom:1px solid var(--line);background:var(--paper)}
+#tabs button{min-height:36px;background:transparent}
+#tabs button[aria-pressed=true]{background:var(--primary);color:var(--on)}
+body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header,#tabs{flex:none}
+#workspace{width:100%;flex:1;min-height:0;margin:0 auto;padding:16px;gap:14px;align-items:stretch;overflow:hidden}
+#library{display:contents}
+#connectionPanel,#keymapPanel,#inputTester,#preferences,.surface,#editor{display:none}
+body[data-view=connection] #workspace,body[data-view=settings] #workspace{grid-template-columns:minmax(0,540px);justify-content:center;align-items:start}
+body[data-view=connection] #connectionPanel,body[data-view=settings] #preferences{display:block}
+body[data-view=keymaps] #workspace{grid-template-columns:minmax(160px,23%) minmax(0,1fr) minmax(220px,24%)}
+body[data-view=keymaps] #keymapPanel{display:flex;flex-direction:column;min-height:0}
+body[data-view=keymaps] .surface,body[data-view=simulation] .surface{display:flex;flex-direction:column;min-height:0}
+body[data-view=keymaps] #editor{display:block;overflow:auto}
+body[data-view=simulation] #workspace{grid-template-columns:minmax(0,1fr) minmax(235px,25%)}
+body[data-view=simulation] #inputTester{display:block;grid-column:2;grid-row:1}
+body[data-view=simulation] .surface{grid-column:1;grid-row:1}
+#cards{overflow-y:auto;min-height:0}
+#devices{max-height:42dvh;overflow:auto}
+.surface main{min-height:0;width:100%;flex:1;aspect-ratio:auto}
+.surface footer,#toolbar{flex:none}
+body.portrait:not(.mobile) main{aspect-ratio:9/18;max-width:min(32dvh,100%);margin:auto}
+#fields label{margin:8px 0}
+#fields .tabs{margin:8px 0}
+#preferences .tabs{margin-bottom:16px}
+#preferences h2{font-size:16px}
+#meters label{gap:12px}
+#meters meter{width:64%;height:18px}
+.mic-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0}
+#paddleStatus{min-height:3.2em}
+#bindingConflict .primary,#openMicSettings{margin-top:12px}
+#options .tabs{margin:8px 0}
+[hidden]{display:none!important}
+@media(max-width:970px){
+ body:not(.mobile)[data-view=keymaps] #workspace{grid-template-columns:minmax(110px,20%) minmax(0,1fr) minmax(185px,25%)}
+ body:not(.mobile) #workspace{padding:10px;gap:8px}
+ article,aside,.surface{padding:12px}
+ #toolbar button{padding:0 9px}
 }
-@media(max-width:680px){
- body:not(.mobile) #workspace,body:not(.mobile) nav{grid-template-columns:minmax(0,1fr)}
- body:not(.mobile) nav{grid-row:auto}
- header{padding:10px}
- .desktop{font-size:12px}
+@media(max-width:730px){
+ body:not(.mobile)[data-view=keymaps] #workspace{grid-template-columns:minmax(0,1fr) 170px;grid-template-rows:minmax(80px,28%) minmax(0,1fr)}
+ body:not(.mobile)[data-view=keymaps] #keymapPanel{grid-column:1/-1}
+ body:not(.mobile)[data-view=keymaps] #cards{display:flex;flex-wrap:nowrap;overflow-x:auto;flex:1}
+ body:not(.mobile)[data-view=keymaps] #cards button{min-width:115px;padding:6px}
+ body:not(.mobile)[data-view=keymaps] #loadFile{display:none}
+ body:not(.mobile)[data-view=simulation] #workspace{grid-template-columns:minmax(0,1fr) 160px}
+ header,#tabs{padding:7px 10px}
 }
 .mobile{padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left))}
-.mobile button,.mobile select,.mobile input{min-height:42px}
+.mobile button,.mobile select,.mobile input{min-height:38px}
 .mobile input,.mobile select{font-size:16px}
-.mobile .desktop,.mobile:not(.home) header,.mobile:not(.home) nav,.mobile.home .surface,.mobile.home aside,.mobile:not(.editing) aside{display:none}
-.mobile.home{max-width:540px;margin:auto;padding:calc(24px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom))}
-.mobile header{background:none;border:none;padding:0 0 24px}
+.mobile .desktop,.mobile:not(.home) header,.mobile:not(.home) #tabs,.mobile.home[data-view=keymaps] .surface,.mobile.home #editor,.mobile:not(.editing) #editor{display:none}
+.mobile:not(.home)[data-view=keymaps] #keymapPanel{display:none}
+.mobile.home{max-width:590px;margin:auto}
+.mobile header{background:none;border:none;padding:12px 0 9px}
 .mobile #tagline{font:13px system-ui}
-.mobile.home #workspace{display:block;padding:0}
-.mobile nav{gap:24px}
-.mobile article+article{background:none;padding:0}
-.mobile #filters{display:flex;gap:6px;overflow:auto;padding:12px 0}
-.mobile #filters button{min-height:35px;font-size:12px;padding:0 13px}
-.mobile #cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:0}
-.mobile #cards button{background:var(--paper);padding:16px;grid-template-columns:1fr auto;border-radius:22px;gap:3px}
-.mobile #cards i{background:var(--tint);grid-row:1;width:40px;margin-bottom:11px}
+.mobile #tabs{padding:4px 0;gap:2px;justify-content:space-between;background:none}
+.mobile #tabs button{padding:0 9px;flex:1;font-size:clamp(11px,3.4vw,14px)}
+.mobile.home #workspace{padding:12px 0;display:flex;flex-direction:column}
+.mobile #keymapPanel{background:none;padding:0}
+.mobile #filters{display:flex;gap:5px;overflow:auto;padding:6px 0;flex:none}
+.mobile #filters button{min-height:32px;font-size:12px;padding:0 8px}
+.mobile #cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:0}
+.mobile #cards button{background:var(--paper);padding:12px;grid-template-columns:1fr auto;border-radius:18px;gap:3px}
+.mobile #cards i{background:var(--tint);grid-row:1;width:34px;height:34px;margin-bottom:5px}
 .mobile #cards .warm{color:#fff;background:#b05e3d}
 .mobile #cards code{grid-column:2;grid-row:1;align-self:start;white-space:nowrap}
 .mobile #cards b,.mobile #cards small{grid-column:1/-1}
-.mobile #cards b{font-size:16px}
-.mobile #workspace{display:flex;gap:10px;padding:0;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
-.mobile.home #workspace{height:auto}
-.mobile .surface{flex:1;display:flex;flex-direction:column;height:100%;background:none;padding:0}
+.mobile #cards b{font-size:15px}
+.mobile:not(.home) #workspace{display:flex;padding:0;gap:8px}
+.mobile .surface{flex:1;min-width:0;background:none;padding:0}
 .mobile #toolbar{margin:4px 0}
 .mobile #back,.mobile #connect{display:flex}
-.mobile #toolbar button{padding:0 12px}
-.mobile .tabs button{min-height:36px}
-.mobile main{flex:1;width:100%;aspect-ratio:auto;box-shadow:none;border-radius:14px}
+.mobile.home #back,.mobile.home #edit,.mobile.home #settings{display:none}
+.mobile #toolbar button{padding:0 9px}
+.mobile main{box-shadow:none;border-radius:14px}
 .mobile footer{margin:4px 0;background:none;padding:0 6px;min-height:24px}
-.mobile #center{min-height:34px}
-.mobile aside{width:240px;overflow-y:auto;height:100%;padding:12px}
+.mobile #center{min-height:32px}
+.mobile aside{width:min(235px,39vw);padding:8px}
 .mobile.portrait #workspace{flex-direction:column}
 .mobile.portrait .surface{width:100%}
 .mobile.portrait.editing .surface{height:55%;flex:none}
-.mobile.portrait aside{width:100%;height:auto;flex:1}
-.mobile.portrait #preset{display:none}
+.mobile.portrait aside{width:100%;flex:1;min-height:0}
+.mobile.portrait:not(.home) #preset{display:none}
 .mobile.portrait #toolbar{justify-content:space-between}
+.mobile #preferences{padding:12px}
 .portrait section{flex-direction:column;font-size:clamp(9px,2.7cqw,16px);gap:6px}
 .portrait section svg{max-height:28cqw}
 .portrait .Stick{border-radius:40px}
@@ -177,5 +217,4 @@ dialog .row button,#secret,#live{width:100%;min-height:42px}
 :root:has(body.black),body.black{background:#000}
 body.black>*{opacity:0}
 body.dim>*{opacity:.22}
-[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

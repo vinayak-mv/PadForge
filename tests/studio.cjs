@@ -18,6 +18,14 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     await page.click('#edit')
     await page.click('#add')
     await page.fill('#label','Drift')
+    await page.selectOption('#bind','LB')
+    assert.equal(await page.locator('#bindingConflict').isVisible(),true)
+    await page.click('#bindingConflict button[value=cancel]')
+    assert.equal(await page.locator('#bind').inputValue(),'')
+    await page.selectOption('#bind','LB')
+    await page.click('#replaceBinding')
+    assert.equal(await page.evaluate(()=>controls()[0].bind),'')
+    assert.equal(await page.locator('#bind').inputValue(),'LB')
     await page.click('#test')
     await page.reload()
     assert.equal(await page.locator('section').last().locator('span').innerText(),'Drift')
@@ -34,7 +42,7 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     await page.addInitScript(()=>{
       window.Phone={
         orient(v){window.requested=v}, keepAwake(){}, tilt(){return '0'}, tap(){},
-        connect(){}, stop(){}, finishTransfer(id, accepted){window.transfer={id,accepted}}, send(packet){
+        connect(){}, stop(){}, micAction(value){window.micCommand=value}, finishTransfer(id, accepted){window.transfer={id,accepted}}, send(packet){
           window.lastPacket=packet
           window.linkStatus('Xbox connected')
         }
@@ -43,7 +51,6 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     await page.setViewportSize({width:390,height:850})
     await page.goto(url+'?mobile')
     assert.equal(await page.evaluate(()=>window.requested),'portrait')
-    await page.screenshot({path:'target/library.png'})
     await page.click('#pairHost')
     await page.fill('#host','192.0.2.10')
     await page.fill('#secret','1'.repeat(32))
@@ -55,6 +62,8 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
       window.keymapReceived(5,JSON.stringify({...template,name:'Sent from desktop'}))
     })
     assert.deepEqual(await page.evaluate(()=>window.transfer),{id:'5',accepted:true})
+    await page.click('#tabs button[data-view="keymaps"]')
+    await page.screenshot({path:'target/library.png'})
     assert.equal(await page.locator('#cards button:has-text("Sent from desktop")').count(),1)
     await page.click('#cards button:has-text("Racing")')
     assert.equal(await page.evaluate(()=>window.requested),'landscape')
@@ -74,10 +83,18 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     await page.setViewportSize({width:390,height:850})
     await page.click('#back')
     await page.click('#appearance')
+    await page.click('#micTab')
+    await page.click('#startMeters')
+    await page.evaluate(()=>{window.micStage(1);window.micLevels(65,22)})
+    assert.equal(await page.locator('#micLeft').getAttribute('value'),'65')
+    await page.click('#firstMic')
+    assert.equal(await page.evaluate(()=>window.micCommand),'first')
+    await page.click('[data-preference="theme"]')
+    assert.equal(await page.evaluate(()=>window.micCommand),'stop')
     await page.click('#swatches button[data-theme="oled"]')
-    await page.click('#themes form button')
     await page.reload()
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),'oled')
+    await page.click('#tabs button[data-view="keymaps"]')
     await page.click('#cards button:has-text("Racing")')
     assert.equal(await page.evaluate(()=>window.requested),'portrait')
     await page.screenshot({path:'target/oled.png'})

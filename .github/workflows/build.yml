@@ -86,6 +86,10 @@ jobs:
         with:
           gradle-version: '8.14.3'
       - run: gradle :android:assembleDebug --stacktrace
+      - name: Check scanner runtime is in the APK
+        run: |
+          apkanalyzer dex packages --defined-only android/build/outputs/apk/debug/android-debug.apk |
+            grep -F 'androidx.core.content.ContextCompat'
       - uses: actions/upload-artifact@v4
         with:
           name: PadForge-Android-debug

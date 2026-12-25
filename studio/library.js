@@ -2,6 +2,7 @@
 const mobile=!!phone||location.search.includes('mobile')
 const themes={light:'Light mint',dark:'Dark teal',oled:'OLED Black'}
 let home=mobile,filter='All',host=null,checking=0
+let view=mobile?'connection':'keymaps',preference='theme'
 let theme=localStorage.getItem('padforge.theme')||'light'
 document.body.classList.toggle('mobile',mobile)
 function glyph(name){
@@ -34,7 +35,61 @@ for(const [id,title] of Object.entries(themes)){
   $('swatches').append(b)
 }
 setTheme(Object.hasOwn(themes,theme)?theme:'light')
-$('appearance').onclick=()=>$('themes').showModal()
+function tabs(attribute,selected){
+  for(const button of document.querySelectorAll('[data-'+attribute+']')){
+    button.setAttribute('aria-pressed',String(button.dataset[attribute]===selected))
+  }
+  for(const panel of document.querySelectorAll('[data-'+attribute+'-panel]')){
+    panel.hidden=panel.getAttribute('data-'+attribute+'-panel')!==selected
+  }
+}
+function setPreference(next){
+  if(preference==='mic'&&next!=='mic')phone?.micAction?.('stop')
+  preference=next
+  tabs('preference',next)
+}
+function setView(next){
+  if(view==='settings'&&next!=='settings')phone?.micAction?.('stop')
+  home=mobile
+  view=next
+  editing=next==='keymaps'&&!mobile
+  window.disarm()
+}
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>setView(b.dataset.view)
+for(const b of document.querySelectorAll('[data-preference]'))b.onclick=()=>setPreference(b.dataset.preference)
+for(const b of document.querySelectorAll('[data-option]'))b.onclick=()=>tabs('option',b.dataset.option)
+for(const b of document.querySelectorAll('[data-inspector]'))b.onclick=()=>tabs('inspector',b.dataset.inspector)
+$('appearance').onclick=()=>{setView('settings');setPreference('theme')}
+tabs('preference',preference)
+tabs('inspector','binding')
+tabs('option','layout')
+function savedDevices(){
+  try{return JSON.parse(localStorage.getItem('padforge.devices')||'[]')}catch{return []}
+}
+function rememberDevice(ip){
+  if(savedDevices()[0]===ip)return
+  localStorage.setItem('padforge.devices',JSON.stringify([ip,...savedDevices().filter(item=>item!==ip)].slice(0,8)))
+  showDevices()
+}
+function showDevices(){
+  $('devices').replaceChildren()
+  $('deviceHint').textContent=mobile?'Choose an address to pair again. Session keys stay in memory.':'Previously connected phones'
+  for(const ip of savedDevices()){
+    const row=document.createElement('div')
+    row.className='row detail'
+    const label=document.createElement('span')
+    label.textContent=ip
+    row.append(label)
+    if(mobile)row.append(button('Pair',()=>{setView('connection');$('host').value=ip;$('pairHost').click()}))
+    row.append(button('Remove',()=>{
+      localStorage.setItem('padforge.devices',JSON.stringify(savedDevices().filter(item=>item!==ip)))
+      showDevices()
+    }))
+    $('devices').append(row)
+  }
+}
+showDevices()
+$('micTab').hidden=!phone?.micAction
 for(const icon of Object.keys(icons).filter(k=>!['Logo','Tune','Import','Export','Back','Wifi','Monitor','Clear'].includes(k))){
   const b=button('',()=>{$('icon').value=icon;$('icon').onchange()})
   b.title=icon
@@ -80,6 +135,7 @@ function openMap(i){
   if(checking)forget()
   reset()
   home=false
+  view='keymaps'
   index=i;selected=0;center=NaN
   editing=!mobile
   render()
@@ -94,6 +150,8 @@ function syncPaddles(){
   }
 }
 function shell(){
+  document.body.dataset.view=view
+  tabs('view',view)
   document.body.classList.toggle('home',home)
   document.body.classList.toggle('editing',editing)
   document.body.classList.toggle('playing',live)
@@ -113,13 +171,14 @@ function shell(){
   if(home||!mobile)library()
 }
 $('back').onclick=()=>{
-  home=true;editing=false;filter='All'
-  window.disarm()
+  filter='All'
+  setView('keymaps')
 }
 window.goBack=()=>{
   const modal=document.querySelector('dialog[open]')
   if(modal)modal.close()
-  else if(!home)$('back').click()
+  else if(!home&&mobile)$('back').click()
+  else if(view!=='connection')setView('connection')
   else return false
   return true
 }
@@ -156,15 +215,25 @@ if(mobile){
   $('forget').onclick=()=>{forget();$('host').value='';localStorage.removeItem('padforge.ip')}
   $('scan').hidden=!phone?.scan
   $('scan').onclick=()=>phone.scan()
-  $('calibratePaddles').hidden=!phone?.calibratePaddles
-  $('calibratePaddles').onclick=()=>phone.calibratePaddles()
+
   $('options').addEventListener('close',()=>{
     phone?.listenPaddles?.(false)
     listening=false
     syncPaddles()
   })
 }else $('tagline').textContent='Keymap studio · UDP 47982'
+const microphoneActions={startMeters:'meters',stopMic:'stop',firstMic:'first',secondMic:'second',calibratePaddles:'grip',testPaddles:'test'}
+for(const [id,action] of Object.entries(microphoneActions))$(id).onclick=()=>phone?.micAction?.(action)
+$('openMicSettings').hidden=!phone?.micAction
+$('openMicSettings').onclick=()=>{$('options').close();setView('settings');setPreference('mic')}
 window.paddleStatus=message=>{$('paddleStatus').textContent=message}
+window.micLevels=(left,right)=>{$('micLeft').value=left;$('micRight').value=right}
+window.micStage=stage=>{
+  $('firstMic').disabled=stage!==1&&stage!==3
+  $('secondMic').disabled=stage!==2
+  $('calibratePaddles').disabled=stage!==3
+}
+window.scanError=message=>{$('hostText').textContent=message}
 window.scanResult=value=>{
   const match=/^padforge:(\d{1,3}(?:\.\d{1,3}){3}):([a-f0-9]{32})$/i.exec(value)
   if(!match)return forget('Invalid pairing code')
@@ -210,6 +279,7 @@ window.linkStatus=message=>{
   if(!['Xbox connected','Keyboard + mouse'].includes(message))return forget(message)
   cancelCheck()
   localStorage.setItem('padforge.ip',host.ip)
+  rememberDevice(host.ip)
   $('hostText').textContent=message==='Xbox connected'?'Xbox 360 · Keyboard · Mouse':message
   $('hostState').textContent='Verified'
   $('forget').hidden=false
@@ -218,11 +288,11 @@ window.linkStatus=message=>{
 $('connect').onclick=()=>{
   if(live)return window.disarm()
   if(!host||checking){
-    $('back').click()
+    setView('connection')
     if(!checking)$('pairHost').click()
     return
   }
-  editing=false;live=true
+  home=false;editing=false;live=true
   center=Number(phone.tilt())
   render()
 }
