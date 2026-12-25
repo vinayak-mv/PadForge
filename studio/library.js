@@ -14,6 +14,7 @@ if(mobile){
   $('receiverBadge').remove()
   $('mainArea').after($('tabs'))
   $('keymapActions').prepend($('loadFile'))
+  $('pageHeader').append($('keymapActions'))
   $('importLabel').textContent='Import'
 }
 function glyph(name){
@@ -202,8 +203,9 @@ function syncPaddles(){
 function shell(){
   document.body.dataset.view=view
   tabs('view',view)
-  $('pageTitle').textContent={keymaps:'Keymap studio',connection:'Connection',simulation:'Simulation',settings:'Settings'}[view]
+  $('pageTitle').textContent={keymaps:mobile?'Keymaps':'Keymap studio',connection:'Connection',simulation:'Simulation',settings:'Settings'}[view]
   $('sendFile').hidden=view!=='keymaps'
+  if(mobile)$('keymapActions').hidden=view!=='keymaps'
   document.body.classList.toggle('home',home)
   document.body.classList.toggle('editing',editing)
   document.body.classList.toggle('playing',live)

@@ -205,7 +205,7 @@ body:not(.mobile) .preference-group h2{display:none}
 .mobile #tabs button svg{width:46px;height:25px;padding:4px 14px;border-radius:18px}
 .mobile #tabs button[aria-pressed=true]{background:transparent;color:var(--primary);font-weight:700}
 .mobile #tabs button[aria-pressed=true] svg{background:var(--tint)}
-.mobile.home #workspace{padding:16px 0 14px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.mobile.home #workspace{padding:4px 0 14px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
 .mobile.home[data-view=connection] #workspace{overflow-y:auto}
 .mobile #connectionPanel{padding:16px}
 .mobile[data-view=connection] #pairGuide{display:block;padding:14px 16px;background:var(--soft);border:1px solid var(--line)}
@@ -213,8 +213,7 @@ body:not(.mobile) .preference-group h2{display:none}
 .mobile .detail small{font-family:inherit;font-size:12px}
 .mobile #keymapPanel{background:none;padding:0}
 .mobile h1{font-size:22px;letter-spacing:-.6px}
-.mobile .keymap-heading{gap:6px;margin-bottom:12px}
-.mobile .keymap-heading h1{font-size:25px;white-space:nowrap}
+.mobile .keymap-heading,.mobile #settingsTitle{display:none}
 .mobile #keymapActions button{width:auto;min-height:42px;border-radius:12px;padding:0 10px;gap:5px;font-size:13px}
 .mobile #keymapActions #create{background:var(--primary);color:var(--on)}
 .mobile #keymapActions #loadFile{background:transparent;border:1px solid var(--line);color:var(--primary)}
@@ -292,7 +291,9 @@ body:not(.mobile) .preference-group h2{display:none}
 .mobile:not(.home) #workspace{display:flex;align-items:stretch;padding:0;gap:8px}
 .mobile .surface{flex:1;min-width:0;background:none;padding:0}
 .mobile #mainArea{display:contents}
-.mobile #pageHeader,.mobile #receiverBadge{display:none}
+.mobile #receiverBadge,.mobile:not(.home) #pageHeader,.mobile #sendFile{display:none}
+.mobile #pageHeader{padding:10px 0;min-height:66px;border:0;gap:8px}
+.mobile #pageTitle{font-size:25px;white-space:nowrap}
 .mobile .canvas-frame{display:flex;flex-direction:column;flex:1;min-height:0}
 .mobile #toolbar{margin:4px 0}
 .mobile #back,.mobile #connect{display:flex}
