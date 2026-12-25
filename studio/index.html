@@ -9,24 +9,25 @@
 <body>
 <header id="bar">
  <div class="brand"><i data-icon="Logo"></i><div><strong>PadForge<span class="desktop"> Desktop</span></strong><small id="tagline">PC Remote Controller</small></div></div>
+ <button id="receiverBadge" class="desktop chip" hidden>Starting receiver</button>
  <button id="appearance" aria-label="Appearance" data-icon="Tune"></button>
  <button id="sendFile" class="primary desktop" data-icon="Export">Export keymap</button>
 </header>
 <nav id="tabs" aria-label="Workspace">
- <button data-view="connection">Connection</button><button data-view="keymaps">Keymaps</button>
- <button data-view="simulation">Simulation</button><button data-view="settings">Settings</button>
+ <button data-view="connection" data-icon="Wifi">Connection</button><button data-view="keymaps" data-icon="Gamepad">Keymaps</button>
+ <button data-view="simulation" data-icon="Monitor">Simulation</button><button data-view="settings" data-icon="Tune">Settings</button>
 </nav>
 <div id="workspace">
  <div id="library">
   <article id="connectionPanel">
    <div class="row"><strong id="hostTitle">Connection</strong><small id="hostState" class="chip">Local Wi-Fi</small></div>
    <div class="detail"><i data-icon="Monitor"></i><div><b id="hostName">Windows receiver</b><small id="hostText">Run padforge.exe on this PC</small></div></div>
-   <div class="row">
+   <div class="row" id="pairActions">
     <button id="pairHost" class="primary" data-icon="Wifi">Pair phone</button>
+    <button id="scan" data-icon="Scan" hidden>Scan QR</button>
     <button id="forget" hidden>Forget</button>
     <button id="disconnect" hidden>Unpair</button>
    </div>
-   <button id="scan" hidden>Scan QR</button>
    <button id="share" hidden>Send keymap to phone</button>
    <p id="delivery" hidden role="status"></p>
   </article>
@@ -135,7 +136,7 @@
 </dialog>
 <dialog id="pair">
  <form method="dialog"><strong>Connect to PC</strong><button>Cancel</button></form>
- <p id="help">Run padforge.exe on the same private Wi-Fi network. Enter the address and session key printed by the receiver.</p>
+ <p id="help">Open Pair phone in PadForge Desktop to find the PC address and session key.</p>
  <div id="credentials">
  <label>PC address<input id="host" placeholder="192.168.1.6" inputmode="decimal"></label>
  <input id="secret" type="password" placeholder="32-character session key" maxlength="32" autocomplete="off">

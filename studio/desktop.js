@@ -3,6 +3,8 @@ if (!mobile && window.ipc) {
   let state
   let outputRequested
   $('inputTester').hidden = false
+  $('receiverBadge').hidden = false
+  $('receiverBadge').onclick = () => setView('connection')
   $('share').hidden = false
   $('delivery').hidden = false
   $('pairDesktop').hidden = false
@@ -62,6 +64,8 @@ if (!mobile && window.ipc) {
     if (data.peer) rememberDevice(data.peer)
     if (outputRequested === state.enabled) outputRequested = undefined
     $('hostState').textContent = data.error ? 'Offline' : data.peer ? 'Connected' : data.secret ? 'Ready' : 'Starting'
+    $('receiverBadge').textContent = data.peer ? 'Phone connected' : data.error ? 'Receiver offline' : data.secret ? 'Receiver ready' : 'Starting receiver'
+    $('receiverBadge').classList.toggle('connected', !!data.peer)
     $('hostName').textContent = data.peer || 'Windows receiver'
     $('hostText').textContent = data.error || (data.address ? data.address + ' · UDP 47982' : 'Choose the PC address when pairing')
     $('pairHost').disabled = !data.secret || !!data.error

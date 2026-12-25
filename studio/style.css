@@ -34,19 +34,25 @@ header{padding:12px 24px;background:var(--paper);border-bottom:1px solid var(--l
 .brand strong{display:block;font-size:20px;line-height:1.2;letter-spacing:-.7px}
 .brand small{display:block;margin-top:2px}
 #appearance,#settings,#back{padding:0;width:38px;height:38px;flex:none}
-#workspace{max-width:1650px;display:grid;margin:auto;padding:24px;gap:16px;grid-template-columns:clamp(215px,22vw,296px) minmax(0,1fr) clamp(230px,23vw,310px);align-items:start}
+#workspace{max-width:1650px;display:grid}
 nav{display:grid;gap:16px;min-width:0}
 article,aside,.surface,dialog{background:var(--paper);border-radius:22px;padding:16px;min-width:0}
 .row,form,label{justify-content:space-between}
 .row button:not(.primary),.chip{border-radius:24px;padding:0 12px;background:var(--tint);color:var(--secondary);min-height:29px;font-size:13px}
 .chip{display:flex;align-items:center;font-size:12px}
+#receiverBadge{white-space:nowrap}
+#receiverBadge::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.55}
+#receiverBadge.connected::before{opacity:1}
 .detail{padding:12px;background:var(--soft);border-radius:16px;margin:12px 0}
 .detail i{color:var(--primary);background:var(--paper);border-radius:12px}
 .detail b,.detail small{display:block;overflow-wrap:anywhere}
 .detail b{font-weight:600}
 .detail small{font-size:11px;margin-top:4px}
-#pairHost,#loadFile{flex:1}
-#scan,#share{width:100%;margin-top:8px}
+#pairHost,#scan{flex:1}
+#pairActions button{min-height:40px;font-size:14px}
+#pairActions:has(#scan:not([hidden])) #scan{order:-1;background:var(--primary);color:var(--on)}
+#pairActions:has(#scan:not([hidden])) #pairHost{background:var(--tint);color:var(--text)}
+#share{width:100%;margin-top:12px}
 #delivery:not(:empty),#xboxStatus{margin-top:10px;overflow-wrap:anywhere}
 #receivedAxes label{margin:5px 0}
 #receivedAxes meter{width:65%;height:11px}
@@ -65,14 +71,13 @@ article,aside,.surface,dialog{background:var(--paper);border-radius:22px;padding
 #cards code{grid-column:3;grid-row:1/3}
 #cards small{font-weight:400}
 #cards .current{background:var(--tint)}
-#loadFile{width:100%;color:var(--primary);background:var(--soft)}
+#loadFile{width:100%;flex:none;color:var(--primary);background:var(--soft)}
 #toolbar{margin-bottom:16px;gap:6px}
 #preset{flex:1;font-size:19px;font-weight:660;letter-spacing:-.6px;background:transparent;padding:0 4px;border-radius:8px}
 .tabs{border-radius:40px;background:var(--key);padding:3px;gap:0}
 .tabs button{font-size:13px;min-height:30px}
 #back,#connect,#filters{display:none}
 main{position:relative;touch-action:none;user-select:none;background:var(--bg);overflow:hidden;border-radius:28px;aspect-ratio:2.15;box-shadow:inset 0 0 0 1px var(--line);container-type:inline-size}
-body.portrait:not(.mobile) main{aspect-ratio:9/18;max-width:32dvh;margin:auto}
 section{position:absolute;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5%;background:var(--paper);box-shadow:0 3px var(--ledge);border-radius:2.3cqw;font-size:clamp(10px,1.65cqw,19px);font-weight:610;overflow:hidden;transition:box-shadow .09s,transform .09s}
 section>*{pointer-events:none;z-index:1}
 section svg{width:auto;height:34%;max-width:65%;color:var(--c)}
@@ -116,31 +121,34 @@ dialog .row,dialog p,dialog form{margin:10px 0}
 dialog .row button,#secret,#live{width:100%;min-height:42px}
 #swatches{display:grid;gap:10px;margin:18px 0}
 #swatches button{background:var(--bg);color:var(--text);border:1px solid var(--line);padding:16px;justify-content:flex-start;border-radius:16px}
-#swatches svg{color:var(--primary)}
+#swatches button[aria-pressed=true]{outline:2px solid var(--primary);outline-offset:-2px}
+.themeColors{display:block;flex:none;width:39px;height:25px;border:1px solid var(--line);border-radius:7px;background:linear-gradient(90deg,var(--paper) 50%,var(--tint) 50% 75%,var(--primary) 75%)}
 #swatches [aria-pressed=true]:after{content:'✓';margin-left:auto}
 
 #tabs{display:flex;gap:6px;padding:7px 24px;border-bottom:1px solid var(--line);background:var(--paper)}
-#tabs button{min-height:36px;background:transparent}
+#tabs button{min-height:38px;background:transparent;color:var(--muted)}
+#tabs button svg{width:17px;height:17px}
 #tabs button[aria-pressed=true]{background:var(--primary);color:var(--on)}
 body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 header,#tabs{flex:none}
-#workspace{width:100%;flex:1;min-height:0;margin:0 auto;padding:16px;gap:14px;align-items:stretch;overflow:hidden}
+#workspace{width:100%;flex:1;min-height:0;margin:0 auto;padding:20px 24px;gap:16px;align-items:start;overflow:hidden}
 #library{display:contents}
 #connectionPanel,#keymapPanel,#inputTester,#preferences,.surface,#editor{display:none}
 body[data-view=connection] #workspace,body[data-view=settings] #workspace{grid-template-columns:minmax(0,540px);justify-content:center;align-items:start}
 body[data-view=connection] #connectionPanel,body[data-view=settings] #preferences{display:block}
-body[data-view=keymaps] #workspace{grid-template-columns:minmax(160px,23%) minmax(0,1fr) minmax(220px,24%)}
-body[data-view=keymaps] #keymapPanel{display:flex;flex-direction:column;min-height:0}
+body[data-view=keymaps] #workspace{grid-template-columns:minmax(160px,23%) minmax(0,1fr) minmax(220px,24%);grid-template-rows:minmax(0,1fr)}
+body[data-view=keymaps] #keymapPanel{display:flex;flex-direction:column;min-height:0;max-height:100%}
 body[data-view=keymaps] .surface,body[data-view=simulation] .surface{display:flex;flex-direction:column;min-height:0}
-body[data-view=keymaps] #editor{display:block;overflow:auto}
+body[data-view=keymaps] #editor{display:block;max-height:100%;overflow:auto}
 body[data-view=simulation] #workspace{grid-template-columns:minmax(0,1fr) minmax(235px,25%)}
+body[data-view=simulation] #workspace:has(#inputTester[hidden]){grid-template-columns:minmax(0,1fr)}
 body[data-view=simulation] #inputTester{display:block;grid-column:2;grid-row:1}
 body[data-view=simulation] .surface{grid-column:1;grid-row:1}
 #cards{overflow-y:auto;min-height:0}
 #devices{max-height:42dvh;overflow:auto}
-.surface main{min-height:0;width:100%;flex:1;aspect-ratio:auto}
+.surface main{min-height:0;width:min(100%,calc(max(155px,100dvh - 250px)*2.15));margin-inline:auto;flex:none;aspect-ratio:2.15}
 .surface footer,#toolbar{flex:none}
-body.portrait:not(.mobile) main{aspect-ratio:9/18;max-width:min(32dvh,100%);margin:auto}
+body.portrait:not(.mobile) main{width:min(100%,calc(max(155px,100dvh - 250px)/2));aspect-ratio:1/2}
 #fields label{margin:8px 0}
 #fields .tabs{margin:8px 0}
 #preferences .tabs{margin-bottom:16px}
@@ -159,6 +167,7 @@ body.portrait:not(.mobile) main{aspect-ratio:9/18;max-width:min(32dvh,100%);marg
  #toolbar button{padding:0 9px}
 }
 @media(max-width:730px){
+ #receiverBadge{display:none}
  body:not(.mobile)[data-view=keymaps] #workspace{grid-template-columns:minmax(0,1fr) 170px;grid-template-rows:minmax(80px,28%) minmax(0,1fr)}
  body:not(.mobile)[data-view=keymaps] #keymapPanel{grid-column:1/-1}
  body:not(.mobile)[data-view=keymaps] #cards{display:flex;flex-wrap:nowrap;overflow-x:auto;flex:1}
@@ -166,35 +175,44 @@ body.portrait:not(.mobile) main{aspect-ratio:9/18;max-width:min(32dvh,100%);marg
  body:not(.mobile)[data-view=keymaps] #loadFile{display:none}
  body:not(.mobile)[data-view=simulation] #workspace{grid-template-columns:minmax(0,1fr) 160px}
  header,#tabs{padding:7px 10px}
+ body:not(.mobile)[data-view=keymaps] .surface{height:100%}
+ body:not(.mobile)[data-view=keymaps] .surface main{flex:1;width:100%;min-height:0;aspect-ratio:auto}
 }
 .mobile{padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left))}
 .mobile button,.mobile select,.mobile input{min-height:38px}
 .mobile input,.mobile select{font-size:16px}
 .mobile .desktop,.mobile:not(.home) header,.mobile:not(.home) #tabs,.mobile.home[data-view=keymaps] .surface,.mobile.home #editor,.mobile:not(.editing) #editor{display:none}
 .mobile:not(.home)[data-view=keymaps] #keymapPanel{display:none}
-.mobile.home{max-width:590px;margin:auto}
-.mobile header{background:none;border:none;padding:12px 0 9px}
+.mobile.home{max-width:480px;margin:auto;padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right))}
+.mobile header{background:none;border:none;padding:18px 0 14px}
 .mobile #tagline{font:13px system-ui}
-.mobile #tabs{padding:4px 0;gap:2px;justify-content:space-between;background:none}
-.mobile #tabs button{padding:0 9px;flex:1;font-size:clamp(11px,3.4vw,14px)}
-.mobile.home #workspace{padding:12px 0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.mobile #tabs{padding:4px;gap:2px;justify-content:space-between;background:var(--key);border:0;border-radius:17px}
+.mobile #tabs button{flex:1;flex-direction:column;gap:4px;padding:7px 2px;min-height:48px;border-radius:13px;font-size:clamp(10px,3vw,13px)}
+.mobile #tabs button svg{width:16px;height:16px}
+.mobile #tabs button[aria-pressed=true]{background:var(--paper);color:var(--primary);box-shadow:0 1px 2px #0001}
+.mobile.home #workspace{padding:16px 0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.mobile #connectionPanel{padding:16px}
+.mobile #pairActions button{min-height:44px}
+.mobile .detail small{font-family:inherit;font-size:12px}
 .mobile #keymapPanel{background:none;padding:0}
 .mobile #filters{display:flex;gap:5px;overflow:auto;padding:6px 0;flex:none}
 .mobile #filters button{min-height:32px;font-size:12px;padding:0 8px}
 .mobile #cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:0}
-.mobile #cards button{background:var(--paper);padding:12px;grid-template-columns:1fr auto;border-radius:18px;gap:3px}
+.mobile #cards button{background:var(--paper);min-height:116px;padding:14px;grid-template-columns:1fr auto;border-radius:19px;gap:3px}
 .mobile #cards i{background:var(--tint);grid-row:1;width:34px;height:34px;margin-bottom:5px}
 .mobile #cards .warm{color:#fff;background:#b05e3d}
 .mobile #cards code{grid-column:2;grid-row:1;align-self:start;white-space:nowrap}
 .mobile #cards b,.mobile #cards small{grid-column:1/-1}
 .mobile #cards b{font-size:15px}
-.mobile:not(.home) #workspace{display:flex;padding:0;gap:8px}
+.mobile:not(.home) #workspace{display:flex;align-items:stretch;padding:0;gap:8px}
 .mobile .surface{flex:1;min-width:0;background:none;padding:0}
 .mobile #toolbar{margin:4px 0}
 .mobile #back,.mobile #connect{display:flex}
 .mobile.home #back,.mobile.home #edit,.mobile.home #settings{display:none}
 .mobile #toolbar button{padding:0 9px}
-.mobile main{box-shadow:none;border-radius:14px}
+.mobile .surface main{width:100%;box-shadow:none;border-radius:17px}
+.mobile:not(.home) .surface main{flex:1;aspect-ratio:auto}
+.mobile:not(.home) #editor{max-height:100%}
 .mobile footer{margin:4px 0;background:none;padding:0 6px;min-height:24px}
 .mobile #center{min-height:32px}
 .mobile aside{width:min(235px,39vw);padding:8px}

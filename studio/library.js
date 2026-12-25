@@ -31,7 +31,10 @@ function setTheme(id){
 for(const [id,title] of Object.entries(themes)){
   const b=button(title,()=>{setTheme(id);render()})
   b.dataset.theme=id
-  b.prepend(glyph('Logo'))
+  const colors=document.createElement('span')
+  colors.className='themeColors'
+  colors.setAttribute('aria-hidden','true')
+  b.prepend(colors)
   $('swatches').append(b)
 }
 setTheme(Object.hasOwn(themes,theme)?theme:'light')
@@ -90,7 +93,7 @@ function showDevices(){
 }
 showDevices()
 $('micTab').hidden=!phone?.micAction
-for(const icon of Object.keys(icons).filter(k=>!['Logo','Tune','Import','Export','Back','Wifi','Monitor','Clear'].includes(k))){
+for(const icon of Object.keys(icons).filter(k=>!['Logo','Tune','Import','Export','Back','Wifi','Monitor','Clear','Scan'].includes(k))){
   const b=button('',()=>{$('icon').value=icon;$('icon').onchange()})
   b.title=icon
   b.setAttribute('aria-label',icon)
@@ -120,6 +123,7 @@ function library(){
     if(filter!=='All'&&filter!==type)return
     const b=button('',()=>openMap(i))
     b.classList.toggle('current',i===index)
+    if(i===index&&!mobile)b.setAttribute('aria-current','true')
     const tile=document.createElement('i')
     tile.append(glyph({Racing:'Steering',Gamepad:'Gamepad',Desktop:'Monitor',Hybrid:'Keyboard'}[type]))
     if(type==='Hybrid')tile.className='warm'

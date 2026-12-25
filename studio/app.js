@@ -7,6 +7,7 @@ const icons={
   Tune:'M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z',
   Monitor:'M3 4h18v13H3zM8 21h8m-4-4v4',
   Wifi:'M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-3 8 0M12 20h.1',
+  Scan:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 7h3v3H7zm7 0h3v3h-3zM7 14h3v3H7zm7 0h3v3h-3z',
   Export:'M4 14v6h16v-6M12 15V3m-5 5 5-5 5 5',
   Import:'M4 14v6h16v-6M12 3v12m-5-5 5 5 5-5',
   Back:'M15 5l-7 7 7 7',
@@ -149,6 +150,11 @@ function render(){
   controls().forEach((c,i)=>{
     const el=document.createElement('section')
     el.className=c.kind
+    if(editing){
+      el.tabIndex=0
+      el.setAttribute('aria-label','Edit '+c.label)
+      el.onfocus=()=>choose(i)
+    }
     el.style.setProperty('--c',accent(c))
     el.classList.toggle('compact',c.h<21)
     el.classList.toggle('keycap',c.kind==='Button'&&c.w<=14&&!['A','B','X','Y'].includes(c.label))
