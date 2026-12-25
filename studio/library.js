@@ -2,7 +2,7 @@
 const previewParams=new URLSearchParams(location.search)
 const mobile=!!phone||previewParams.has('mobile')
 const themes={light:'Light mint',dark:'Dark teal',oled:'OLED Black'}
-let home=mobile,filter='All',host=null,checking=0
+let home=mobile,host=null,checking=0
 let view=mobile?'connection':'keymaps'
 const previewView=previewParams.get('view')
 if(mobile&&!phone&&['keymaps','settings'].includes(previewView))view=previewView
@@ -110,21 +110,12 @@ function showDevices(){
   }
 }
 showDevices()
-for(const icon of Object.keys(icons).filter(k=>!k.startsWith('Window')&&!['Logo','Tune','Import','Export','Back','Wifi','Monitor','Clear','Scan'].includes(k))){
+for(const icon of Object.keys(icons).filter(k=>!k.startsWith('Window')&&!['Logo','Tune','Import','Export','Back','Wifi','Monitor','Clear','Scan','Search'].includes(k))){
   const b=button('',()=>{$('icon').value=icon;$('icon').onchange()})
   b.title=icon
   b.setAttribute('aria-label',icon)
   b.append(glyph(icon==='None'?'Clear':icon))
   $('iconGrid').append(b)
-}
-function category(l){
-  if(l.controls.some(c=>c.kind==='Wheel'))return 'Racing'
-  const bindings=l.controls.flatMap(c=>{
-    if(c.kind==='D-pad')return c.directions||directions
-    return [c.bind,...(c.extra||[]),...(['Stick','Touchpad'].includes(c.kind)?[c.secondary]:[])]
-  })
-  const desktop=bindings.filter(k=>Engine.targets.indexOf(k)>=Engine.targets.indexOf('Mouse X')).length
-  return desktop===bindings.length?'Desktop':desktop?'Hybrid':'Gamepad'
 }
 function keymapThumbnail(layout){
   const thumbnail=document.createElement('span')
@@ -147,17 +138,13 @@ function keymapThumbnail(layout){
 }
 function library(){
   $('count').textContent=layouts.length
-  const categories=['All',...new Set(layouts.map(category))]
-  if(!categories.includes(filter))filter='All'
-  const filters=$('filters')
-  if([...filters.children].map(b=>b.textContent).join('|')!==categories.join('|')){
-    filters.replaceChildren(...categories.map(type=>button(type,()=>{filter=type;library()})))
-  }
-  for(const b of filters.children)b.setAttribute('aria-pressed',String(b.textContent===filter))
-  $('cards').replaceChildren()
+  const search=$('keymapSearch')
+  const query=search.value.trim().toLocaleLowerCase()
+  $('clearKeymapSearch').hidden=!search.value
+  const cards=$('cards')
+  cards.replaceChildren()
   layouts.forEach((l,i)=>{
-    const type=category(l)
-    if(filter!=='All'&&filter!==type)return
+    if(!l.name.toLocaleLowerCase().includes(query))return
     const b=button('',()=>openMap(i))
     b.dataset.layoutIndex=i
     b.classList.toggle('current',i===index)
@@ -168,19 +155,27 @@ function library(){
       const count=l.controls.length
       meta.textContent=orientation+' · '+count+(count===1?' control':' controls')
       b.append(keymapThumbnail(l),name,meta)
-      $('cards').append(b)
+      cards.append(b)
       return
     }
     if(i===index)b.setAttribute('aria-current','true')
     const tile=document.createElement('i')
-    tile.append(glyph({Racing:'Steering',Gamepad:'Gamepad',Desktop:'Monitor',Hybrid:'Keyboard'}[type]))
-    if(type==='Hybrid')tile.className='warm'
+    tile.append(glyph('Gamepad'))
     const size=document.createElement('code')
     meta.textContent=orientation
     size.textContent=l.controls.length
     b.append(tile,name,meta,size)
-    $('cards').append(b)
+    cards.append(b)
   })
+  $('keymapSearchEmpty').hidden=cards.childElementCount>0
+  if(!query)$('keymapSearchEmpty').textContent='No saved keymaps.'
+  else $('keymapSearchEmpty').textContent='No keymaps match your search.'
+}
+$('keymapSearch').oninput=library
+$('clearKeymapSearch').onclick=()=>{
+  $('keymapSearch').value=''
+  $('keymapSearch').focus()
+  library()
 }
 function openMap(i){
   if(checking)forget()
@@ -225,7 +220,6 @@ function shell(){
   if(!mobile||(home&&view==='keymaps'))library()
 }
 $('back').onclick=event=>{
-  filter='All'
   setView('keymaps')
   if(event.detail===0)$('cards').querySelector('[data-layout-index="'+index+'"]')?.focus({preventScroll:true})
 }

@@ -7,6 +7,7 @@ const icons={
   Tune:'M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11M9 4h4v4H9zM14 10h4v4h-4zM6 16h4v4H6z',
   Monitor:'M3 4h18v13H3zM8 21h8m-4-4v4',
   Wifi:'M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-3 8 0M12 20h.1',
+  Search:'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0zm-1.75 4.25L20 20',
   Scan:'M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M7 7h3v3H7zm7 0h3v3h-3zM7 14h3v3H7zm7 0h3v3h-3z',
   WindowMin:'M5 12h14',
   WindowMax:'M5 5h14v14H5z',
@@ -431,7 +432,7 @@ function append(l){
   $('options').close()
   home=false
   view='keymaps'
-  filter='All'
+  $('keymapSearch').value=''
   normalizeLayout(l)
   index=layouts.push(l)-1;editing=true;selected=0;persist();render()
 }
@@ -483,7 +484,6 @@ function receiveLayout(json){
        ![l.paddleLeft,l.paddleRight].every(k=>Engine.targets.includes(k)))throw Error()
     if(mobile&&home){
       layouts.push(l)
-      filter='All'
       persist();render()
     }else append(l)
     return true

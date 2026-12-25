@@ -75,7 +75,31 @@ article,aside,.surface,dialog{background:var(--paper);border-radius:var(--radius
 #cards{display:grid;gap:6px;margin:12px 0}
 #cards button{background:var(--soft);border-radius:18px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;padding:12px;gap:1px 9px}
 #cards i{grid-row:1/3;color:var(--primary);width:20px}
-#cards .warm{color:var(--warm)}
+#keymapSearchBar{
+ position:relative;
+ display:flex;
+ flex:none;
+ min-width:0;
+ margin:10px 0 0;
+ border:1px solid var(--line);
+ border-radius:var(--radius-control);
+ background:var(--paper)
+}
+#keymapSearchBar:focus-within{outline:2px solid var(--primary);outline-offset:1px}
+#keymapSearchBar label{flex:1;min-width:0;margin:0;padding-left:10px;gap:6px}
+#keymapSearchBar label svg{width:16px;height:16px}
+#keymapSearchBar input{
+ width:100%;
+ min-height:38px;
+ border:0;
+ padding:0 8px 0 0;
+ background:transparent
+}
+#keymapSearchBar input:focus-visible{outline:0}
+#keymapSearch::-webkit-search-cancel-button{appearance:none}
+#clearKeymapSearch{min-height:0;width:32px;flex:none;padding:0;background:transparent;color:var(--muted)}
+#clearKeymapSearch svg{width:15px;height:15px}
+#keymapSearchEmpty{font-size:13px;padding:12px 2px}
 #cards b{font-size:14px;font-weight:620;overflow-wrap:anywhere}
 #cards code{grid-column:3;grid-row:1/3}
 #cards small{font-weight:400}
@@ -87,7 +111,7 @@ article,aside,.surface,dialog{background:var(--paper);border-radius:var(--radius
 .tabs button{font-size:13px;min-height:30px}
 .tabs button:not(.active):not([aria-pressed=true]){background:transparent;color:var(--muted)}
 .tabs button[aria-pressed=true]{color:var(--text);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}
-#back,#connect,#filters{display:none}
+#back,#connect{display:none}
 main{position:relative;touch-action:none;user-select:none;background:var(--bg);overflow:hidden;border-radius:28px;aspect-ratio:2.15;box-shadow:inset 0 0 0 1px var(--line);container-type:inline-size}
 section{position:absolute;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5%;background:var(--paper);box-shadow:0 3px var(--ledge);border-radius:2.3cqw;font-size:clamp(10px,1.65cqw,19px);font-weight:610;overflow:hidden;transition:box-shadow .09s,transform .09s}
 section>*{pointer-events:none;z-index:1}
@@ -217,9 +241,9 @@ body:not(.mobile) .preference-group h2{display:none}
 .mobile #keymapActions button{width:auto;min-height:42px;border-radius:12px;padding:0 10px;gap:5px;font-size:13px}
 .mobile #keymapActions #create{background:var(--primary);color:var(--on)}
 .mobile #keymapActions #loadFile{background:transparent;border:1px solid var(--line);color:var(--primary)}
-.mobile #filters{display:flex;gap:5px;overflow-x:auto;padding:2px 2px 12px;flex:none;scrollbar-width:none}
-.mobile #filters button{flex:none;min-height:34px;padding:0 9px;border:1px solid transparent;background:transparent;color:var(--muted);font-size:13px}
-.mobile #filters button[aria-pressed=true]{background:var(--tint);color:var(--text);font-weight:650}
+.mobile #keymapSearchBar{margin:0 0 12px}
+.mobile #keymapSearchBar input{min-height:44px}
+.mobile #clearKeymapSearch{width:44px}
 .mobile #cards{grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:10px;margin:0;padding:1px}
 .mobile #cards button{
  background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-panel);
@@ -284,10 +308,6 @@ body:not(.mobile) .preference-group h2{display:none}
 .map-key[data-kind="Wheel"]{display:grid;place-items:center;border:0;background:none}
 .map-key[data-kind="Wheel"] svg{display:block;width:100%;height:100%;max-height:100%;color:var(--map-stroke);stroke-width:1.25}
 .map-key[data-kind="Touchpad"]{border-style:dashed}
-@media(max-width:350px){
- .mobile #filters{gap:4px}
- .mobile #filters button{padding-inline:6px}
-}
 .mobile:not(.home) #workspace{display:flex;align-items:stretch;padding:0;gap:8px}
 .mobile .surface{flex:1;min-width:0;background:none;padding:0}
 .mobile #mainArea{display:contents}
@@ -488,14 +508,16 @@ body:not(.mobile) #loadFile{border-radius:8px}
   gap:6px 10px
  }
  body:not(.mobile)[data-view=keymaps] #workspace #keymapPanel{border-right:0;border-bottom:1px solid var(--line)}
+ body:not(.mobile)[data-view=keymaps] #keymapSearchBar{grid-column:1/-1;grid-row:2;margin:0}
  body:not(.mobile)[data-view=keymaps] #cards{
   grid-column:1/-1;
-  grid-row:2;
+  grid-row:3;
   margin:0;
   display:flex;
   overflow-x:auto;
   padding:2px
  }
+ body:not(.mobile)[data-view=keymaps] #keymapSearchEmpty{grid-column:1/-1;grid-row:3;padding:4px}
  body:not(.mobile)[data-view=keymaps] #cards button{min-width:112px;padding:7px}
  body:not(.mobile)[data-view=keymaps] #cards small{display:none}
  body:not(.mobile)[data-view=keymaps] #loadFile{display:flex;grid-column:2;grid-row:1}

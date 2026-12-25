@@ -61,8 +61,12 @@
     <h1>Keymaps <span id="count"></span></h1>
     <div id="keymapActions"><button id="create" data-icon="Plus">New</button></div>
    </div>
-   <div id="filters"></div>
+   <div id="keymapSearchBar">
+    <label data-icon="Search"><input id="keymapSearch" type="search" aria-label="Search keymaps" placeholder="Search keymaps" autocomplete="off" spellcheck="false"></label>
+    <button id="clearKeymapSearch" type="button" aria-label="Clear search" title="Clear search" data-icon="Clear" hidden></button>
+   </div>
    <div id="cards"></div>
+   <p id="keymapSearchEmpty" role="status" hidden>No keymaps match your search.</p>
    <button id="loadFile" data-icon="Import"><span id="importLabel">Import keymap</span></button>
   </article>
  </div>
