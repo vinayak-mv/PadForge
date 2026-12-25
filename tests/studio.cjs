@@ -56,7 +56,11 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     await page.addInitScript(()=>{
       window.Phone={
         orient(v){window.requested=v}, keepAwake(){}, tilt(){return '0'}, tap(){},
-        connect(){}, stop(){}, micAction(value){window.micCommand=value}, finishTransfer(id, accepted){window.transfer={id,accepted}}, send(packet){
+        connect(){}, stop(){}, micAction(value){window.micCommand=value},
+        listMicInputs(){window.micInputs([{id:9,name:'USB input'}],0)},
+        configureMicInput(id,raw){window.micInputConfig=[id,raw]},
+        mapMicChannels(left,right){window.micMapping=[left,right]},
+        finishTransfer(id, accepted){window.transfer={id,accepted}}, send(packet){
           window.lastPacket=packet
           window.linkStatus('Xbox connected')
         }
@@ -137,11 +141,26 @@ const url=require('node:url').pathToFileURL(require('node:path').resolve('studio
     assert.equal(await page.locator('#themeHeading').isVisible(),true)
     assert.equal(await page.locator('#deviceHeading').isVisible(),true)
     assert.equal(await page.locator('#micHeading').isVisible(),true)
+    await page.selectOption('#micInput','9')
+    await page.selectOption('#micSource','standard')
     await page.click('#startMeters')
-    await page.evaluate(()=>{window.micStage(1);window.micLevels(65,22)})
-    assert.equal(await page.locator('#micLeft').getAttribute('value'),'65')
-    await page.click('#firstMic')
-    assert.equal(await page.evaluate(()=>window.micCommand),'first')
+    assert.deepEqual(await page.evaluate(()=>window.micInputConfig),[9,false])
+    await page.evaluate(()=>{window.micChannels(['Channel 1'],'USB input');window.micStage(0)})
+    assert.equal(await page.locator('#micMapping').isVisible(),false)
+    assert.equal(await page.locator('#calibratePaddles').isDisabled(),true)
+    await page.evaluate(()=>{
+      window.micChannels(['Channel 1','Channel 2','Channel 3'],'USB input')
+      window.micStage(1)
+      window.micLevels([65,22,40])
+    })
+    assert.equal(await page.locator('#meters meter').nth(2).getAttribute('value'),'40')
+    await page.selectOption('#micMapLeft','2')
+    await page.selectOption('#micMapRight','2')
+    assert.equal(await page.locator('#calibratePaddles').isDisabled(),true)
+    await page.selectOption('#micMapRight','0')
+    assert.deepEqual(await page.evaluate(()=>window.micMapping),[2,0])
+    await page.click('#calibratePaddles')
+    assert.equal(await page.evaluate(()=>window.micCommand),'grip')
     await page.click('#tabs button[data-view="connection"]')
     assert.equal(await page.evaluate(()=>window.micCommand),'stop')
     await page.click('#tabs button[data-view="settings"]')

@@ -64,6 +64,7 @@ function setView(next){
   view=next
   editing=next==='keymaps'&&!mobile
   window.disarm()
+  if(next==='settings')phone?.listMicInputs?.()
 }
 for(const b of document.querySelectorAll('#tabs button[data-view]'))b.onclick=()=>setView(b.dataset.view)
 for(const b of document.querySelectorAll('[data-preference]'))b.onclick=()=>tabs('preference',b.dataset.preference)
@@ -273,8 +274,16 @@ if(mobile){
     syncPaddles()
   })
 }
-const microphoneActions={startMeters:'meters',stopMic:'stop',firstMic:'first',secondMic:'second',calibratePaddles:'grip',testPaddles:'test'}
+const microphoneActions={stopMic:'stop',calibratePaddles:'grip',testPaddles:'test'}
 for(const [id,action] of Object.entries(microphoneActions))$(id).onclick=()=>phone?.micAction?.(action)
+$('startMeters').onclick=()=>{
+  phone?.configureMicInput?.(Number($('micInput').value),$('micSource').value==='raw')
+  phone?.micAction?.('meters')
+}
+for(const id of ['micInput','micSource'])$(id).onchange=()=>{
+  phone?.micAction?.('stop')
+  $('paddleStatus').textContent='Start meters to check the selected input.'
+}
 $('openMicSettings').hidden=!phone?.micAction
 $('openMicSettings').onclick=()=>{
   $('options').close()
@@ -284,12 +293,42 @@ $('openMicSettings').onclick=()=>{
   heading.focus({preventScroll:true})
 }
 window.paddleStatus=message=>{$('paddleStatus').textContent=message}
-window.micLevels=(left,right)=>{$('micLeft').value=left;$('micRight').value=right}
-window.micStage=stage=>{
-  $('firstMic').disabled=stage!==1&&stage!==3
-  $('secondMic').disabled=stage!==2
-  $('calibratePaddles').disabled=stage!==3
+let micStage=0, micInputInitialized=false
+window.micInputs=(devices,preferred,raw=true)=>{
+  const field=$('micInput')
+  const previous=micInputInitialized?field.value:String(preferred)
+  if(!micInputInitialized)$('micSource').value=raw?'raw':'standard'
+  micInputInitialized=true
+  field.replaceChildren(new Option('System default','0'),...devices.map(device=>new Option(device.name,String(device.id))))
+  field.value=[...field.options].some(option=>option.value===previous)?previous:'0'
 }
+window.micChannels=(labels,route)=>{
+  $('micRouted').textContent=route?route+' · '+labels.length+(labels.length===1?' channel':' channels'):''
+  $('meters').replaceChildren()
+  for(const name of labels){
+    const row=document.createElement('label'),meter=document.createElement('meter')
+    meter.max=100
+    meter.value=0
+    row.append(name,meter)
+    $('meters').append(row)
+  }
+  for(const field of ['micMapLeft','micMapRight'])$(field).replaceChildren(
+    new Option('Choose channel','-1'),...labels.map((label,index)=>new Option(label,String(index)))
+  )
+  $('micMapping').hidden=labels.length<2
+  updateMicMapping()
+}
+window.micLevels=values=>{
+  for(const [index,meter] of Array.from($('meters').querySelectorAll('meter')).entries())meter.value=values[index]??0
+}
+function updateMicMapping(){
+  const left=Number($('micMapLeft').value||-1),right=Number($('micMapRight').value||-1)
+  $('micMapLeft').disabled=$('micMapRight').disabled=micStage!==1
+  $('calibratePaddles').disabled=micStage!==1||left<0||right<0||left===right
+  if(micStage===1)phone?.mapMicChannels?.(left,right)
+}
+for(const field of ['micMapLeft','micMapRight'])$(field).onchange=updateMicMapping
+window.micStage=stage=>{micStage=stage;updateMicMapping()}
 window.scanError=message=>{$('hostText').textContent=message}
 window.scanResult=value=>{
   const match=/^padforge:(\d{1,3}(?:\.\d{1,3}){3}):([a-f0-9]{32})$/i.exec(value)

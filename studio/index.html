@@ -126,16 +126,21 @@
    <h2 id="micHeading" tabindex="-1">Microphones</h2>
    <p id="micUnavailable" hidden>Acoustic paddle setup is available in the Android app.</p>
    <div id="micControls">
-    <div id="meters">
-     <label for="micLeft">Left channel <meter id="micLeft" min="0" max="100" value="0"></meter></label>
-     <label for="micRight">Right channel <meter id="micRight" min="0" max="100" value="0"></meter></label>
-    </div>
+    <label>Input device<select id="micInput"><option value="0">System default</option></select></label>
+    <label>Recording mode<select id="micSource"><option value="raw">Unprocessed</option><option value="standard">Standard</option></select></label>
+    <small id="micRouted"></small>
+    <div id="meters"></div>
     <div class="mic-actions">
      <button id="startMeters">Start meters</button><button id="stopMic">Stop</button>
-     <button id="firstMic" disabled>First mic</button><button id="secondMic" disabled>Other mic</button>
+    </div>
+    <div id="micMapping" hidden>
+     <label>Left frame<select id="micMapLeft"></select></label>
+     <label>Right frame<select id="micMapRight"></select></label>
+    </div>
+    <div class="mic-actions">
      <button id="calibratePaddles" disabled>Grip and taps</button><button id="testPaddles">Test taps</button>
     </div>
-    <p id="paddleStatus" role="status">Start meters, then measure one microphone at a time.</p>
+    <p id="paddleStatus" role="status">Choose an input and start the meters.</p>
    </div>
   </div>
  </article>

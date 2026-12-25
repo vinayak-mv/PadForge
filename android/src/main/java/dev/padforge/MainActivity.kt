@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.hardware.*
+import android.media.AudioManager
 import android.os.*
 import android.net.Uri
 import android.view.*
@@ -20,6 +21,7 @@ import com.journeyapps.barcodescanner.CameraPreview
 import com.journeyapps.barcodescanner.DecoratedBarcodeView
 import com.journeyapps.barcodescanner.DefaultDecoderFactory
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import java.net.*
 import java.nio.ByteBuffer
@@ -46,11 +48,13 @@ class MainActivity : Activity(), SensorEventListener {
     @Volatile private var angle = Double.NaN
     @Volatile private var rumbleEnabled = false
     private val matrix = FloatArray(9)
+    private val paddleInputs by lazy { PaddleInputs(requireNotNull(getSystemService(AudioManager::class.java))) }
     private val paddles by lazy {
-        AcousticPaddles(getPreferences(MODE_PRIVATE),
+        AcousticPaddles(paddleInputs, getPreferences(MODE_PRIVATE),
             { message -> call("paddleStatus", JSONObject.quote(message)) },
             { side -> call("frameTap", side.toString()) },
-            { left, right -> call("micLevels", "$left,$right") },
+            { channels, route -> call("micChannels", "${JSONArray(channels)},${JSONObject.quote(route)}") },
+            { levels -> call("micLevels", levels.joinToString(",", "[", "]")) },
             { stage -> call("micStage", stage.toString()) })
     }
 
@@ -117,12 +121,26 @@ class MainActivity : Activity(), SensorEventListener {
                 paddles.stop()
                 return@runOnUiThread
             }
+            if (action !in listOf("meters", "grip", "test")) return@runOnUiThread
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 paddles.action(action)
             } else {
                 pendingMicAction = action
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3)
             }
+        }
+        @JavascriptInterface fun listMicInputs() = runOnUiThread {
+            val devices = JSONArray()
+            for (device in paddleInputs.devices()) {
+                devices.put(JSONObject().put("id", device.id).put("name", paddleInputs.label(device)))
+            }
+            call("micInputs", "$devices,${paddles.preferredDeviceId()},${paddles.prefersRawInput()}")
+        }
+        @JavascriptInterface fun configureMicInput(id: Int, raw: Boolean) = runOnUiThread {
+            paddles.configureInput(id, raw)
+        }
+        @JavascriptInterface fun mapMicChannels(left: Int, right: Int) {
+            paddles.mapChannels(left, right)
         }
         @JavascriptInterface fun listenPaddles(enabled: Boolean) = runOnUiThread {
             if (!enabled || !active) paddles.stop()

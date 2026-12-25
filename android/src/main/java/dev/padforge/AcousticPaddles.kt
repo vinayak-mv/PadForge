@@ -2,7 +2,6 @@ package dev.padforge
 
 import android.annotation.SuppressLint
 import android.content.SharedPreferences
-import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.SystemClock
@@ -10,179 +9,216 @@ import java.util.concurrent.Executors
 import kotlin.math.*
 
 internal class AcousticPaddles(
+    private val inputs: PaddleInputs,
     private val preferences: SharedPreferences,
     private val status: (String) -> Unit,
     private val tap: (Int) -> Unit,
-    private val levels: (Int, Int) -> Unit,
+    private val channels: (List<String>, String) -> Unit,
+    private val levels: (IntArray) -> Unit,
     private val stage: (Int) -> Unit
 ) {
     private enum class Mode { SETUP, TEST, PLAY }
+    private data class Mapping(val left: Int, val right: Int) {
+        fun valid(count: Int) = left in 0 until count && right in 0 until count && left != right
+    }
     private data class Sample(val level: Double, val balance: Double, val sharpness: Double)
-    private data class Profile(val left: Double, val right: Double, val minimum: Double, val sharpness: Double)
+    private data class Profile(
+        val route: String, val format: PaddleInputs.Format, val mapping: Mapping,
+        val left: Double, val right: Double, val minimum: Double, val sharpness: Double
+    )
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile private var generation = 0
     @Volatile private var muteUntil = 0L
-    @Volatile private var command = ""
+    @Volatile private var requestGrip = false
+    @Volatile private var selectedMapping = Mapping(-1, -1)
+    @Volatile private var selectedDeviceId = 0
+    @Volatile private var rawInput = true
 
     fun mute(duration: Long) { muteUntil = SystemClock.elapsedRealtime() + duration }
     fun stop() {
         generation++
-        command = ""
-        levels(0, 0)
+        requestGrip = false
+        channels(emptyList(), "")
         stage(0)
     }
     fun close() { stop(); worker.shutdown() }
     fun listen() = start(Mode.PLAY)
+    fun configureInput(id: Int, raw: Boolean) {
+        stop()
+        selectedDeviceId = id
+        rawInput = raw
+    }
+    fun mapChannels(left: Int, right: Int) { selectedMapping = Mapping(left, right) }
+    fun preferredDeviceId(): Int {
+        val saved = profile() ?: return 0
+        return inputs.devices().firstOrNull { inputs.identity(it) == saved.route }?.id ?: 0
+    }
+    fun prefersRawInput() = profile()?.format?.source != MediaRecorder.AudioSource.DEFAULT
     fun action(action: String) {
         when (action) {
             "meters" -> start(Mode.SETUP)
             "test" -> start(Mode.TEST)
-            "first", "second", "grip" -> command = action
+            "grip" -> requestGrip = true
         }
     }
 
     private fun profile(): Profile? {
-        val left = preferences.getFloat("tap-v2-left", Float.NaN).toDouble()
-        val right = preferences.getFloat("tap-v2-right", Float.NaN).toDouble()
-        val minimum = preferences.getFloat("tap-v2-min", Float.NaN).toDouble()
-        val sharpness = preferences.getFloat("tap-v2-sharp", Float.NaN).toDouble()
-        return if (listOf(left, right, minimum, sharpness).all { it.isFinite() }) {
-            Profile(left, right, minimum, sharpness)
-        } else null
+        val route = preferences.getString("tap-v3-route", null) ?: return null
+        val format = PaddleInputs.Format(
+            preferences.getInt("tap-v3-source", -1), preferences.getInt("tap-v3-count", 0),
+            preferences.getInt("tap-v3-mask", 0)
+        )
+        val mapping = Mapping(preferences.getInt("tap-v3-channel-left", -1), preferences.getInt("tap-v3-channel-right", -1))
+        val left = preferences.getFloat("tap-v3-left", Float.NaN).toDouble()
+        val right = preferences.getFloat("tap-v3-right", Float.NaN).toDouble()
+        val minimum = preferences.getFloat("tap-v3-min", Float.NaN).toDouble()
+        val sharpness = preferences.getFloat("tap-v3-sharp", Float.NaN).toDouble()
+        if (!mapping.valid(format.count) || format.count !in 2..8 ||
+            listOf(left, right, minimum, sharpness).any { !it.isFinite() }) return null
+        return Profile(route, format, mapping, left, right, minimum, sharpness)
     }
 
     private fun start(mode: Mode) {
         val current = ++generation
-        command = ""
+        val deviceId = selectedDeviceId
+        val raw = rawInput
+        requestGrip = false
+        stage(0)
         worker.execute {
             if (current != generation) return@execute
-            runCatching { capture(current, mode) }.onFailure {
+            runCatching { capture(current, mode, deviceId, raw) }.onFailure {
                 if (current == generation) {
-                    status("Stereo recording unavailable. Use the on-screen paddles.")
-                    levels(0, 0)
+                    channels(emptyList(), "")
                     stage(0)
+                    status("Could not record from this input. Try another input or use the on-screen paddles.")
                 }
             }
         }
     }
 
     @SuppressLint("MissingPermission")
-    private fun capture(current: Int, mode: Mode) {
-        var profile = profile()
-        if (mode != Mode.SETUP && profile == null) {
-            status("Run microphone verification and tap calibration first.")
-            stage(0)
+    private fun capture(current: Int, mode: Mode, deviceId: Int, raw: Boolean) {
+        val saved = if (mode == Mode.SETUP) null else profile()
+        if (mode != Mode.SETUP && saved == null) {
+            status("Map two microphone channels and calibrate the paddles first.")
             return
         }
-        val rate = 48000
-        val stereo = AudioFormat.CHANNEL_IN_STEREO
-        val encoding = AudioFormat.ENCODING_PCM_16BIT
-        val minimum = AudioRecord.getMinBufferSize(rate, stereo, encoding)
-        require(minimum > 0)
-        val recorder = AudioRecord.Builder()
-            .setAudioSource(MediaRecorder.AudioSource.UNPROCESSED)
-            .setAudioFormat(AudioFormat.Builder().setSampleRate(rate)
-                .setChannelMask(stereo).setEncoding(encoding).build())
-            .setBufferSizeInBytes(max(minimum, 4096)).build()
+        val devices = inputs.devices()
+        val device = if (saved != null) devices.firstOrNull { inputs.identity(it) == saved.route }
+            else devices.firstOrNull { it.id == deviceId }
+        if (device == null && (saved != null || deviceId != 0)) {
+            status("That microphone input is unavailable. Choose an available input in Settings.")
+            return
+        }
+        val capture = inputs.open(device, saved?.format, raw)
+        val recorder = capture.recorder
+        val count = capture.format.count
         try {
-            check(recorder.state == AudioRecord.STATE_INITIALIZED && recorder.channelCount == 2)
-            recorder.startRecording()
-            check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
-            val samples = ShortArray(768)
+            // A short read lets Android report the route it actually opened.
+            val samples = ShortArray(384 * count)
+            for (attempt in 0 until 20) {
+                check(recorder.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING) > 0)
+                if (recorder.routedDevice != null || generation != current) break
+            }
+            if (current != generation) return
+            val routed = recorder.routedDevice ?: error("No recording route")
+            if (device != null && routed.id != device.id) {
+                channels(emptyList(), "")
+                status("Android opened ${inputs.label(routed)} instead. Choose that input or try another device.")
+                return
+            }
+            val route = inputs.identity(routed)
+            if (mode == Mode.SETUP) selectedMapping = Mapping(-1, -1)
+            if (mode != Mode.PLAY) channels(inputs.channelLabels(recorder), inputs.label(routed))
+            if (mode == Mode.SETUP) {
+                stage(if (count >= 2) 1 else 0)
+                status(if (count >= 2) "Gently blow near each mic and watch which meter responds. Assign a different channel to each side."
+                    else "Android exposes one channel here. Try another input or recording mode, or use the on-screen paddles.")
+            } else if (mode == Mode.TEST) {
+                status("Test mode. Adjust your grip and tap each side. The PC receives no paddle input.")
+            }
+
+            val energy = DoubleArray(count)
+            val edges = DoubleArray(count)
+            val previousSamples = DoubleArray(count)
+            val meterValues = IntArray(count)
+            val left = mutableListOf<Sample>()
+            val right = mutableListOf<Sample>()
+            var calibration: Mapping? = null
             var floor = 30.0
             var previous = 30.0
-            var priorA = 0.0
-            var priorB = 0.0
             var lastTap = SystemClock.elapsedRealtime()
             var lastMeter = 0L
-            var microphone = 0
-            var micUntil = 0L
-            val micSamples = mutableListOf<Sample>()
-            var firstBalance: Double? = null
-            var verified = false
+            var lastRouteCheck = lastTap
             var gripUntil = 0L
             var gripPeak = 0.0
             var tapUntil = 0L
-            val left = mutableListOf<Sample>()
-            val right = mutableListOf<Sample>()
-            if (mode == Mode.SETUP) {
-                status("Watch the channel meters. Select First mic, then gently blow near one microphone.")
-                stage(1)
-            } else if (mode == Mode.TEST) {
-                status("Test mode. Adjust your grip and tap each side. The PC receives no paddle input.")
-                stage(0)
-            }
+
             while (generation == current) {
-                val count = recorder.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING)
-                check(count > 1)
-                var a = 0.0
-                var b = 0.0
-                var edges = 0.0
-                for (index in 0 until count - 1 step 2) {
-                    val x = samples[index].toDouble()
-                    val y = samples[index + 1].toDouble()
-                    a += x * x
-                    b += y * y
-                    val edgeA = x - priorA
-                    val edgeB = y - priorB
-                    edges += edgeA * edgeA + edgeB * edgeB
-                    priorA = x
-                    priorB = y
+                val read = recorder.read(samples, 0, samples.size, AudioRecord.READ_BLOCKING)
+                check(read >= count && read % count == 0)
+                if (generation != current) break
+                val frames = read / count
+                energy.fill(0.0)
+                edges.fill(0.0)
+                for (offset in 0 until read step count) {
+                    for (channel in 0 until count) {
+                        val value = samples[offset + channel].toDouble()
+                        val edge = value - previousSamples[channel]
+                        previousSamples[channel] = value
+                        energy[channel] += value * value
+                        edges[channel] += edge * edge
+                    }
                 }
                 val now = SystemClock.elapsedRealtime()
-                val sample = Sample(sqrt((a + b) / count), ln((a + 1.0) / (b + 1.0)), sqrt(edges / max(1.0, a + b)))
+                if (now - lastRouteCheck >= 300) {
+                    lastRouteCheck = now
+                    if (recorder.routedDevice?.id != routed.id) {
+                        channels(emptyList(), "")
+                        stage(0)
+                        status("The microphone input changed. Restart the meters to select and verify the new input.")
+                        return
+                    }
+                }
                 if (mode != Mode.PLAY && now - lastMeter >= 75) {
                     lastMeter = now
-                    levels(meter(sqrt(2 * a / count)), meter(sqrt(2 * b / count)))
+                    for (channel in 0 until count) meterValues[channel] = meter(sqrt(energy[channel] / frames))
+                    levels(meterValues)
                 }
+
+                if (mode == Mode.SETUP && requestGrip) {
+                    requestGrip = false
+                    val pair = selectedMapping
+                    if (!pair.valid(count)) {
+                        status("Assign two different active channels before calibrating.")
+                        continue
+                    }
+                    calibration = pair
+                    left.clear()
+                    right.clear()
+                    floor = 30.0
+                    previous = 30.0
+                    gripPeak = 0.0
+                    gripUntil = now + 3800
+                    tapUntil = 0
+                    stage(2)
+                    status("Hold the phone as you play. Shift your grip normally for four seconds.")
+                }
+
+                val mapping = saved?.mapping ?: calibration ?: continue
+                val a = energy[mapping.left]
+                val b = energy[mapping.right]
+                val total = a + b
+                val sample = Sample(
+                    sqrt(total / (2 * frames)),
+                    ln((a + 1) / (b + 1)),
+                    sqrt((edges[mapping.left] + edges[mapping.right]) / max(1.0, total))
+                )
                 val before = previous
                 previous = sample.level
                 if (sample.level < floor * 3.0) floor = floor * .97 + sample.level * .03
+
                 if (mode == Mode.SETUP) {
-                    val requested = command
-                    if (requested.isNotEmpty()) command = ""
-                    if (requested == "first" || (requested == "second" && firstBalance != null)) {
-                        if (requested == "first") { firstBalance = null; verified = false }
-                        microphone = if (requested == "first") 1 else 2
-                        micSamples.clear()
-                        micUntil = now + 2300
-                        gripUntil = 0
-                        tapUntil = 0
-                        stage(0)
-                        status(if (microphone == 1) "Gently blow near the first microphone now." else "Gently blow near the other microphone now.")
-                    }
-                    if (requested == "grip" && verified && microphone == 0) {
-                        gripPeak = 0.0
-                        left.clear()
-                        right.clear()
-                        gripUntil = now + 3800
-                        tapUntil = 0
-                        stage(0)
-                        status("Hold the phone as you play. Shift your grip normally for four seconds.")
-                    }
-                    if (microphone != 0) {
-                        if (sample.level > max(95.0, floor * 2.8)) micSamples.add(sample)
-                        if (now < micUntil) continue
-                        val strengths = micSamples.sortedByDescending { it.level }.take(25)
-                        val balance = strengths.map { it.balance }.sorted().let { it.getOrNull(it.size / 2) }
-                        if (balance == null || strengths.size < 5 || abs(balance) < .32) {
-                            status("Could not isolate this microphone. Move closer and try that microphone again.")
-                            stage(microphone)
-                        } else if (microphone == 1) {
-                            firstBalance = balance
-                            status("First microphone measured. Select Other mic and blow near the second microphone.")
-                            stage(2)
-                        } else if (firstBalance != null && balance * firstBalance < 0 && abs(balance - firstBalance) >= .90) {
-                            verified = true
-                            status("Both microphones respond independently. Start Grip and tap calibration.")
-                            stage(3)
-                        } else {
-                            status("The microphones did not separate. Try the second mic again. Android may mix the channels.")
-                            stage(2)
-                        }
-                        microphone = 0
-                        continue
-                    }
                     if (gripUntil != 0L) {
                         gripPeak = max(gripPeak, sample.level)
                         if (now < gripUntil) continue
@@ -192,14 +228,14 @@ internal class AcousticPaddles(
                         status("Tap the left side of the frame five times.")
                         continue
                     }
-                    if (tapUntil != 0L && now >= tapUntil) {
-                        tapUntil = 0
-                        status("Tap calibration timed out. Repeat grip and tap calibration.")
-                        stage(3)
+                    if (now >= tapUntil) {
+                        calibration = null
+                        stage(1)
+                        status("Calibration timed out. Check the selected meters and try again.")
+                        continue
                     }
-                    if (tapUntil == 0L) continue
-                    val minimumTap = max(max(130.0, floor * 4.5), gripPeak * 1.45)
-                    if (now - lastTap < 380 || now < muteUntil || sample.level < minimumTap ||
+                    val minimum = max(max(130.0, floor * 4.5), gripPeak * 1.45)
+                    if (now - lastTap < 380 || now < muteUntil || sample.level < minimum ||
                         sample.level < before * 1.8 || sample.sharpness < .14) continue
                     lastTap = now
                     if (left.size < 5) {
@@ -209,21 +245,22 @@ internal class AcousticPaddles(
                         right.add(sample)
                         status("Right frame · ${right.size} / 5")
                         if (right.size == 5) {
-                            tapUntil = 0
-                            profile = saveCalibration(left, right, gripPeak)
-                            status(if (profile == null) "Tap signatures overlap. Try again or use touch paddles."
-                                else "Calibration saved. Select Test taps and adjust your grip to check for false triggers.")
-                            stage(3)
+                            calibration = null
+                            val valid = saveCalibration(route, capture.format, mapping, left, right, gripPeak)
+                            stage(1)
+                            status(if (valid) "Calibration saved. Use Test taps to check both sides."
+                                else "The selected channels did not separate in the expected order. Check the mapping or try another input.")
                         }
                     }
                     continue
                 }
-                val saved = profile ?: continue
-                if (now - lastTap < 165 || now < muteUntil || sample.level < max(saved.minimum, floor * 4.5) ||
-                    sample.level < before * 1.8 || sample.sharpness < saved.sharpness) continue
-                val dl = abs(sample.balance - saved.left)
-                val dr = abs(sample.balance - saved.right)
-                val separation = abs(saved.left - saved.right)
+
+                val profile = saved ?: continue
+                if (now - lastTap < 165 || now < muteUntil || sample.level < max(profile.minimum, floor * 4.5) ||
+                    sample.level < before * 1.8 || sample.sharpness < profile.sharpness) continue
+                val dl = abs(sample.balance - profile.left)
+                val dr = abs(sample.balance - profile.right)
+                val separation = abs(profile.left - profile.right)
                 if (abs(dl - dr) < separation * .35 || min(dl, dr) > separation * .65) continue
                 lastTap = now
                 val side = if (dl < dr) 0 else 1
@@ -236,18 +273,25 @@ internal class AcousticPaddles(
         }
     }
 
-    private fun saveCalibration(left: List<Sample>, right: List<Sample>, gripPeak: Double): Profile? {
+    private fun saveCalibration(
+        route: String, format: PaddleInputs.Format, mapping: Mapping,
+        left: List<Sample>, right: List<Sample>, gripPeak: Double
+    ): Boolean {
         val l = left.map { it.balance }.sorted()[2]
         val r = right.map { it.balance }.sorted()[2]
-        val distance = abs(l - r)
+        val distance = l - r
         val spread = max(left.map { abs(it.balance - l) }.sorted()[3], right.map { abs(it.balance - r) }.sorted()[3])
-        if (distance < .40 || spread > distance * .40) return null
+        if (l < .20 || r > -.20 || distance < .55 || spread > distance * .40) return false
         val taps = left + right
         val threshold = max(gripPeak * 1.45, taps.map { it.level }.sorted()[1] * .72)
         val sharpness = max(.14, taps.map { it.sharpness }.sorted()[1] * .75)
-        preferences.edit().putFloat("tap-v2-left", l.toFloat()).putFloat("tap-v2-right", r.toFloat())
-            .putFloat("tap-v2-min", threshold.toFloat()).putFloat("tap-v2-sharp", sharpness.toFloat()).apply()
-        return Profile(l, r, threshold, sharpness)
+        preferences.edit()
+            .putString("tap-v3-route", route)
+            .putInt("tap-v3-source", format.source).putInt("tap-v3-count", format.count).putInt("tap-v3-mask", format.indexMask)
+            .putInt("tap-v3-channel-left", mapping.left).putInt("tap-v3-channel-right", mapping.right)
+            .putFloat("tap-v3-left", l.toFloat()).putFloat("tap-v3-right", r.toFloat())
+            .putFloat("tap-v3-min", threshold.toFloat()).putFloat("tap-v3-sharp", sharpness.toFloat()).apply()
+        return true
     }
 
     private fun meter(rms: Double): Int =
